@@ -92,6 +92,8 @@ t_last_step=t_step
 pump_wavelengths_half_cycle=np.arange(model.resonances[0]-tuning_range/2,model.resonances[0]+tuning_range/2,tuning_speed*t_step)
 pump_wavelengths_half_cycle_reverse=pump_wavelengths_half_cycle[::-1]
 N_in_half_cycle=len(pump_wavelengths_half_cycle)
+
+
 N_cycles=int(T/(2*tuning_time))
 pump_wavelengths=np.zeros(N_cycles*2*N_in_half_cycle)
 for i in range(N_cycles):

@@ -15,7 +15,7 @@ distance_propagated=400
 t_max=200
 t_step=0.5
 x_beam_0=0 # position of the laser beam at the zero time
-velocity_beam=0.1 # mm/s
+velocity_beam=0.5 # mm/s
 
 thermal_x_step=0.1
 mode_resolution_x=thermal_x_step
@@ -45,7 +45,7 @@ positions=x_beam_0+velocity_beam*times
 
 
 
-for pump_in_percents in [15]:
+for pump_in_percents in [7]:
     print(pump_in_percents)
     Power=36*0.91*pump_in_percents*0.01
     powers=Power*np.ones(len(times))

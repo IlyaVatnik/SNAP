@@ -6,8 +6,8 @@ Created on Tue Apr 11 16:47:39 2023
 """
 
 
-__date__='2025.11.07'
-__version__='1.5'
+__date__='2026.05.27'
+__version__='1.6'
 
 import numpy as np
 from numba import njit
@@ -539,7 +539,10 @@ class SNAP_ThermalModel():
         amplitude calculated for the linear stationary case
         if "normalized" - normalized to the maximum of the amplitude
         '''
+        
         detuning_w=-2*np.pi*(pump_wavelengths-resonance_dynamics)*LIGHT_SPEED/self.lambda_0**2*1e6 # in 1/s
+        if self.delta_0 is None:
+            delta_0,delta_c=self.calculate_deltas(self.x_ERV,self.psi_distribs[self.mode_to_pump])
         if normalized:
             a_2=(self.delta_0+self.delta_c)**2/((self.delta_0+self.delta_c)**2+detuning_w**2)
         else:

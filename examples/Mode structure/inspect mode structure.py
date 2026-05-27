@@ -8,7 +8,7 @@ R_0=62.5# mkm
 
 h_width=3000 #mkm
 
-MaxRadVar=10 # nm
+MaxRadVar=6 # nm
 z_dr=np.linspace(-h_width*0.7, h_width*0.7,num=N)
 dr=np.zeros(len(z_dr))
 dr[np.abs(z_dr) <= h_width/2] = MaxRadVar
@@ -17,12 +17,12 @@ mask1 = (z_dr > h_width/2) & (z_dr <= h_width/2 + length_of_steepness)
 dr[mask1] = np.linspace(MaxRadVar, 0, np.sum(mask1))
 mask2= (z_dr <- h_width/2) & (z_dr>= -h_width/2 - length_of_steepness)
 dr[mask2] = np.linspace(0, MaxRadVar, np.sum(mask2))
-cone=0.0001
+cone=0.00001
 dr+=cone*(z_dr-np.min(z_dr))*1e-3
 dr+=np.random.random(len(z_dr))*MaxRadVar*0.05
 
 
-wave_min,wave_max,res=lambda_0-0.01,lambda_0*(1+MaxRadVar*1e-3/R_0*1.1), 1e-3
+wave_min,wave_max,res=lambda_0-0.01,lambda_0*(1+MaxRadVar*1e-3/R_0*1.1), 0.2e-4
 
 
 lambda_array=np.arange(wave_min,wave_max,res)
@@ -37,7 +37,7 @@ model.calculate_mode_lengths()
 print(model.mode_lengths[30])
 # plt.xlim((-150,150))
 model.plot_ERV()
-# SNAP.plot_spectrum(0,scale='log')
+model.plot_spectrum(0,scale='log')
 
 
 # plt.xlim((1552.46,1552.5))

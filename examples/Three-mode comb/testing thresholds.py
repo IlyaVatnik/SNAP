@@ -21,7 +21,7 @@ dr[mask1] = np.linspace(MaxRadVar, 0, np.sum(mask1))
 mask2= (z_dr <- h_width/2) & (z_dr>= -h_width/2 - length_of_steepness)
 dr[mask2] = np.linspace(0, MaxRadVar, np.sum(mask2))
 
-cone=0.001
+cone=0.0005
 dr+=cone*(z_dr-np.min(z_dr))*1e-3
 dr+=np.random.random(len(z_dr))*0.0005
 
@@ -54,14 +54,16 @@ plt.plot(SNAP.z,SNAP.mode_distribs[:,0]**2)
 # plt.plot(SNAP_1.x, SNAP_1.mode_distribs[0])
 
 #%%
-# R_0=62.5
-# lambda_0=1550
-# wave_min,wave_max,res=lambda_0-0.01,lambda_0*(1+MaxRadVar/R_0*1.2), 1e-4
+R_0=62.5
+lambda_0=1550
+wave_min,wave_max,res=lambda_0-0.01,lambda_0*(1+MaxRadVar/R_0*1.2), 1e-4
 
-# lambda_array=np.arange(wave_min,wave_max,res)
+lambda_array=np.arange(wave_min,wave_max,res)
 
-# SNAP_1=SNAP_model.SNAP(z_dr,dr*1e3,lambda_array,lambda_0=lambda_0,res_width=1e-4,R_0=R_0)
-# SNAP_1.set_taper_params(absS=np.sqrt(0.8),phaseS=0.0,ReD=0.00,ImD_exc=0e-3,Csquared=0.00001)
+SNAP_1=SNAP_model.SNAP(z_dr,dr*1e3,lambda_array,lambda_0=lambda_0,res_width=1e-4,R_0=R_0)
+SNAP_1.set_taper_params(absS=np.sqrt(0.8),phaseS=0.0,ReD=0.00,ImD_exc=0e-3,Csquared=0.00001)
 # fig=SNAP_1.plot_spectrogram(plot_ERV=True,scale='log')
-# SNAP_1.find_modes(plot_at_spectrogram=False)
+SNAP_1.find_modes(plot_at_spectrogram=False)
+SNAP_1.calculate_mode_lengths()
+print(SNAP_1.mode_lengths[48])
 #%%

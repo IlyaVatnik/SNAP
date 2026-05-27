@@ -9,8 +9,8 @@ After papers
 1. Sumetsky, M. Theory of SNAP devices: basic equations and comparison with the experiment. Opt. Express 20, 22537 (2012).
 2. Vitullo, D. L. P., Zaki, S., Jones, D. E., Sumetsky, M. & Brodsky, M. Coupling between waveguides and microresonators: the local approach. Opt. Express 28, 25908 (2020).
 '''
-__version__='2.6'
-__date__='2026.04.28'
+__version__='2.7'
+__date__='2026.05.27'
 
 import numpy as np
 import bottleneck as bn
@@ -286,7 +286,7 @@ class SNAP():
         taper_D=self.D()
         taper_S=self.S()
         T=np.zeros((len(self.lambdas),len(self.x)))
-        if self.eigvals==None:
+        if any(self.eigvals==None):
             self.eigvals,self.eigvecs=self.solve_Shrodinger()
         for ii,wavelength in enumerate(self.lambdas):
             if ii%50==0 and show_progress: print('Deriving T for wl={}, {} of {}'.format(wavelength,ii,len(self.lambdas)))
