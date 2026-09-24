@@ -6,8 +6,8 @@ Created on Tue Apr 11 16:47:39 2023
 """
 
 
-__date__='2026.05.27'
-__version__='1.6'
+__date__='2026.09.23'
+__version__='1.7'
 
 import numpy as np
 from numba import njit
@@ -80,24 +80,18 @@ def make_even_grids(x_min,x_max,x_ERV_init,ERV_0_init,ERV_x_step,thermal_x_step)
 
 
 @njit(fastmath=True)
-def my_tridiagonal_solver(KSI_n_j,N_x,T_bound,a,b,c):
+def my_tridiagonal_solver(KSI_n_j,N_x,a,b,c,b0,c0,d0,a_last,b_last,d_last):
     Temps_next=np.zeros(N_x)
     alpha=np.zeros((N_x-1),np.float32)
     betta=np.zeros((N_x-1),np.float32)
-    b0=1
-    c0=0
-    d0=T_bound
 
-  
     alpha[0]=-1*c0/b0
     betta[0]=d0/b0
     for j in range(0,N_x-2):
         alpha[j+1]= -a[j]/(b[j]+c[j]*alpha[j])
         betta[j+1]=(KSI_n_j[j]-c[j]*betta[j] )/(b[j]+c[j]*alpha[j])
     
-    # теперь у нас есть массив альф и бетт, у нас есть рекуентной соотношение на наши тепемпературы
-
-    Temps_next[N_x-1]=T_bound
+    Temps_next[N_x-1]=(d_last - a_last*betta[N_x-2])/(b_last + a_last*alpha[N_x-2])
     
     for j in range(2,N_x+1): #сейчас записываем температуры справа налево
         Temps_next[N_x-j]=alpha[N_x-j]*Temps_next[N_x-j+1]+betta[N_x-j]
@@ -110,16 +104,34 @@ class SNAP_ThermalModel():
                  r_in=0, # mm
                  medium_name='fused_silica',
                  T_bound=20,
-                 absorption=None): # in Celsius
+                 absorption=None, # 1/mm
+                 boundary_left='dirichlet',
+                 boundary_right='dirichlet'):
         '''
-        T - in celsius
-        
+        Одномерная тепловая модель SNAP-микрорезонатора (волокна).
+
+        Задаваемые параметры:
+        x               - пространственная сетка вдоль оси волокна, в мм.
+        T_0             - начальное распределение температуры, в градусах Цельсия.
+        r_out           - внешний радиус волокна, в мм.
+        r_in            - внутренний радиус волокна (0 для сплошного волокна, >0 для капилляра), в мм.
+        medium_name     - имя файла материала из папки media_params (без расширения .py).
+        T_bound         - температура границы/окружающей среды, в градусах Цельсия.
+                          Используется как граничное значение в ГУ Дирихле и как опорная
+                          температура среды в конвективных/радиационных потерях.
+        absorption      - эффективный коэффициент объёмного поглощения материала (с учётом
+                          поглощения на поверхности из-за водяной плёнки и т.п.), в 1/мм.
+                          Если None, берётся объёмное поглощение материала из media_params.
+        boundary_left   - тип ГУ на левом конце: 'dirichlet' (фикс. T_bound) или 'neumann' (нулевой поток dT/dx=0).
+        boundary_right  - тип ГУ на правом конце: 'dirichlet' или 'neumann'.
         '''
         
         self.x=x
         self.N_x=np.size(x)
         self.T=np.asarray(T_0,np.float32)
         self.T_bound=T_bound
+        self.boundary_left=1 if boundary_left=='neumann' else 0
+        self.boundary_right=1 if boundary_right=='neumann' else 0
 
         
         self.r=r_out
@@ -165,6 +177,14 @@ class SNAP_ThermalModel():
         self.CO2_laser_effective_source=None
         self.CO2_spot_radius_z=None
         
+        self.core_heating=False
+        self.core_powers=None
+        self.core_position=None
+        self.core_end_position=None
+        self.core_alpha=None
+        self.core_ESA_parameter=0.15
+        self.core_splice_transmission=1.0
+        
         '''
         for ERV estimation
         '''
@@ -175,8 +195,9 @@ class SNAP_ThermalModel():
     
     def set_active_cooling(self,active_heat_exchange,active_cooling_length):
         '''
-        active_heat_exchange - heat exchange coefficient in W/mm**2/K
-        2*active_cooling_length is the total active_cooling_length!
+        active_heat_exchange  - коэффициент теплообмена на охлаждаемых участках, в Вт/(мм**2*К).
+        active_cooling_length - длина охлаждаемого участка с КАЖДОГО конца волокна, в мм
+                                (суммарно охлаждается 2*active_cooling_length).
         '''
         self.active_cooling=True
         index=np.argmin(abs(self.x-(self.x[0]+active_cooling_length)))
@@ -220,8 +241,10 @@ class SNAP_ThermalModel():
   
     def set_SNAP_parameters(self,x_ERV:np.array,ERV_0:np.array,intristic_losses,lambda_0):
         '''
-        x_ERV - is the dense grid for ERV determination
-        lambda_0 in nm
+        x_ERV            - плотная сетка (по x) для определения ERV (эффективной вариации радиуса), в мм.
+        ERV_0            - начальный профиль ERV (до нагрева), в нм.
+        intristic_losses - собственные потери резонатора, в 1/с.
+        lambda_0         - рабочая длина волны, в нм.
         '''
         self.x_ERV=x_ERV
         self.ERV_0=ERV_0
@@ -249,7 +272,12 @@ class SNAP_ThermalModel():
         
     def set_external_CO2_laser_parameters(self,times,powers, positions,spot_radius_y,shift_y,spot_radius_z):
         '''
-        shift_y - shift perpeniducal cylinder
+        times          - моменты времени, в с.
+        powers         - мощность CO2-лазера, в Вт.
+        positions      - положение лазера вдоль оси волокна, в мм.
+        spot_radius_y  - радиус пятна лазера в поперечном (перпендикулярном цилиндру) направлении, в мм.
+        shift_y        - сдвиг луча поперёк цилиндра, в мм.
+        spot_radius_z  - радиус пятна лазера вдоль оси волокна, в мм.
         '''
         if self.times is None:
             self.times=times
@@ -262,11 +290,41 @@ class SNAP_ThermalModel():
         self.CO2_laser_effective_source=self.theta/np.sqrt(2*np.pi)/self.CO2_spot_radius_z*(erf((shift_y+self.r)*np.sqrt(2)/spot_radius_y)-erf((shift_y-self.r)*np.sqrt(2)/spot_radius_y))
         
         
+    def set_core_heating_parameters(self,times,powers,core_position,core_end_position,absorption_db_per_m,ESA_parameter=0.15,splice_transmission=1.0):
+        '''
+        Нагрев управляющим светом, заведённым в легированную сердцевину волокна в точке "core_position".
+        Свет распространяется в положительном направлении x и экспоненциально поглощается
+        вдоль участка активной сердцевины, заканчивающегося в "core_end_position".
+
+        times                - моменты времени, в с.
+        powers               - мощность управляющего света, в Вт.
+        core_position        - координата ввода света в сердцевину (место сварки/splice), в мм.
+        core_end_position    - координата конца участка активной сердцевины, в мм.
+        absorption_db_per_m  - коэффициент поглощения сердцевины, в дБ/м.
+        ESA_parameter        - параметр поглощения из возбуждённого состояния (excited-state absorption), безразмерный.
+        splice_transmission  - пропускание на месте сварки, безразмерный (0..1).
+        '''
+        if self.times is None:
+            self.times=times
+        elif len(self.times)!=len(times):
+            print('error! Times already are set with different array size')
+            return
+        self.core_heating=True
+        self.core_powers=powers
+        self.core_position=core_position
+        self.core_end_position=core_end_position
+        self.core_alpha=absorption_db_per_m/4.34/1e3 # in 1/mm
+        self.core_ESA_parameter=ESA_parameter
+        self.core_splice_transmission=splice_transmission
         
         
     def set_pump_parameters(self,times,powers,wavelengths=None,detunings=None,mode_to_pump=None):
         '''
-        times in s, powers in W, wavelengths in nm, detuning in nm
+        times         - моменты времени, в с.
+        powers        - мощность накачки, в Вт.
+        wavelengths   - длины волн накачки, в нм. Если None, длина волны отслеживает резонанс (follow_resonance).
+        detunings     - отстройки накачки от резонанса, в нм (используются, если wavelengths=None).
+        mode_to_pump  - номер моды, в которую вводится накачка (используется, если wavelengths=None).
         '''
         self.recalculating_modes=True
         self.laser_pumping=True
@@ -284,7 +342,10 @@ class SNAP_ThermalModel():
         
     def set_secondary_pump_parameters(self,powers,wavelengths=None,detunings=None,mode_to_pump=None):
         '''
-        times in s, powers in W, wavelengths in nm, detuning in nm
+        powers        - мощность вторичной накачки, в Вт.
+        wavelengths   - длины волн, в нм. Если None, используются detunings и mode_to_pump.
+        detunings     - отстройки, в нм.
+        mode_to_pump  - номер моды.
         '''
         self.secondary_pump_powers=powers
         if wavelengths is None:
@@ -297,11 +358,21 @@ class SNAP_ThermalModel():
     
         
     def set_deltas(self,delta_0,delta_c):
+        '''
+        delta_0 - скорость затухания (собственные потери) резонатора, в 1/с.
+        delta_c - скорость затухания через связь (coupling), в 1/с.
+        '''
         self.delta_0=delta_0
         self.delta_c=delta_c
         
         
     def set_taper_parameters(self,taper_position,taper_C2,taper_ImD,taper_losses):
+        '''
+        taper_position - положение конуса (taper) вдоль оси волокна, в мм.
+        taper_C2       - коэффициент связи конуса (C2).
+        taper_ImD      - мнимая часть отстройки (ImD).
+        taper_losses   - потери на конусе (taper losses).
+        '''
         self.taper_position=taper_position
         self.taper_C2=taper_C2
         self.taper_ImD=taper_ImD
@@ -355,10 +426,40 @@ class SNAP_ThermalModel():
             
             if self.active_cooling:
                 KSI_n_j-=dt*self.gamma_array[1:-1]*(Temps_previous[1:-1]-self.T_bound )
+                gamma_left=self.gamma_array[0]
+                gamma_right=self.gamma_array[-1]
             else:
                 KSI_n_j-=dt*self.gamma*(Temps_previous[1:-1]-self.T_bound )
+                gamma_left=self.gamma
+                gamma_right=self.gamma
                 
-            Temps_previous = my_tridiagonal_solver(KSI_n_j,N_x,self.T_bound,a,b,c)
+            if self.boundary_left==0:
+                b0=1.0
+                c0=0.0
+                d0=self.T_bound
+            else:
+                h_left=self.x[1]-self.x[0]
+                coef_left=self.beta*dt/(h_left*h_left)
+                b0=1.0+coef_left
+                c0=-coef_left
+                d0=(1.0-coef_left)*Temps_previous[0]+coef_left*Temps_previous[1]+dt*source[0] \
+                    -dt*self.delta*((Temps_previous[0]+273)**4-(self.T_bound+273)**4) \
+                    -dt*gamma_left*(Temps_previous[0]-self.T_bound)
+                
+            if self.boundary_right==0:
+                a_last=0.0
+                b_last=1.0
+                d_last=self.T_bound
+            else:
+                h_right=self.x[-1]-self.x[-2]
+                coef_right=self.beta*dt/(h_right*h_right)
+                a_last=-coef_right
+                b_last=1.0+coef_right
+                d_last=(1.0-coef_right)*Temps_previous[-1]+coef_right*Temps_previous[-2]+dt*source[-1] \
+                    -dt*self.delta*((Temps_previous[-1]+273)**4-(self.T_bound+273)**4) \
+                    -dt*gamma_right*(Temps_previous[-1]-self.T_bound)
+                
+            Temps_previous = my_tridiagonal_solver(KSI_n_j,N_x,a,b,c,b0,c0,d0,a_last,b_last,d_last)
          # print(times1,times2)
         return Temps_previous
      
@@ -405,7 +506,13 @@ class SNAP_ThermalModel():
         delta_0=psi_distrib[index]**2/L_eff*(self.taper_ImD-self.taper_C2)+self.intristic_losses
         return delta_0,delta_c
 
-    def solve_full_system(self,dt=1e-3,log=True): # in s
+    def solve_full_system(self,dt=1e-3,log=True):
+        '''
+        Полный расчёт динамики температуры (и резонансов).
+
+        dt  - шаг по времени теплового решателя, в с.
+        log - печатать ли прогресс расчёта.
+        '''
         time1=time.time()
         T_array=np.zeros((np.size(self.times),np.size(self.x)),np.float32)
         T_array[0]=self.T
@@ -473,6 +580,12 @@ class SNAP_ThermalModel():
             if self.CO2_powers is not None:
               source+=np.exp(-(2*(self.x-self.CO2_positions[ii])/self.CO2_spot_radius_z)**2)*self.CO2_powers[ii]*self.CO2_laser_effective_source
             
+            if self.core_heating:
+                inds=np.where((self.x>self.core_position)&(self.x<self.core_end_position))
+                core_source=np.zeros(len(self.x))
+                core_source[inds]=self.core_powers[ii]*self.core_splice_transmission*np.exp(-self.core_alpha*(self.x[inds]-self.core_position))
+                source+=core_source*self.core_alpha*self.theta*self.core_ESA_parameter
+                
             if self.secondary_pump_powers is not None:
                 F_2=np.sqrt(4*self.secondary_pump_powers[ii]*delta_c/EPSILON_0/self.refractive_index**2/Veff)#
                 Amplitude_2=np.sqrt(F**2/((delta_c+delta_0)**2+detuning_w**2)) 

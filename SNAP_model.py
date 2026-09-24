@@ -9,8 +9,8 @@ After papers
 1. Sumetsky, M. Theory of SNAP devices: basic equations and comparison with the experiment. Opt. Express 20, 22537 (2012).
 2. Vitullo, D. L. P., Zaki, S., Jones, D. E., Sumetsky, M. & Brodsky, M. Coupling between waveguides and microresonators: the local approach. Opt. Express 28, 25908 (2020).
 '''
-__version__='2.7'
-__date__='2026.05.27'
+__version__='2.8'
+__date__='2026.06.16'
 
 import numpy as np
 import bottleneck as bn
@@ -220,11 +220,10 @@ class SNAP():
             Array of mode distribs, normalized such that max(Z)=1
 
         '''
-        try:
-            if any(self.eigvals)==None:
-                self.eigvals,self.eigvecs=self.solve_Shrodinger()
-        except TypeError:
+        
+        if not self.eigvals:
             self.eigvals,self.eigvecs=self.solve_Shrodinger()
+        
         wavelengths=self.lambda_0-self.eigvals*self.lambda_0/(2*self.k0**2)
         indexes=np.where(wavelengths>self.lambda_0)
         self.mode_wavelengths=wavelengths[indexes]
@@ -246,7 +245,7 @@ class SNAP():
     def get_FSR(self,number_of_modes=None):
         if number_of_modes==None:
             number_of_modes=len(self.mode_wavelengths)
-        freqs=LIGHT_SPEED/1e3/self.mode_wavelengths[:number_of_modes] # in GHz
+        freqs=LIGHT_SPEED*1e3/self.mode_wavelengths[:number_of_modes] # in GHz
         diff=np.diff(freqs)
         return diff
         
@@ -257,7 +256,7 @@ class SNAP():
         '''
         if number_of_modes==None:
             number_of_modes=len(self.mode_wavelengths)
-        freqs=LIGHT_SPEED/1e3/self.mode_wavelengths[:number_of_modes] # in GHz
+        freqs=LIGHT_SPEED*1e3/self.mode_wavelengths[:number_of_modes] # in GHz
         diff=np.diff(freqs)
         FSR=(diff[pump_mode]+diff[pump_mode-1])/2
         linspace=np.arange(0,number_of_modes)-pump_mode
@@ -286,7 +285,7 @@ class SNAP():
         taper_D=self.D()
         taper_S=self.S()
         T=np.zeros((len(self.lambdas),len(self.x)))
-        if any(self.eigvals==None):
+        if self.eigvals is None:
             self.eigvals,self.eigvecs=self.solve_Shrodinger()
         for ii,wavelength in enumerate(self.lambdas):
             if ii%50==0 and show_progress: print('Deriving T for wl={}, {} of {}'.format(wavelength,ii,len(self.lambdas)))

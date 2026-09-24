@@ -8,7 +8,8 @@ R_0=62.5# mkm
 
 h_width=3000 #mkm
 
-MaxRadVar=6 # nm
+
+MaxRadVar=10 # nm
 z_dr=np.linspace(-h_width*0.7, h_width*0.7,num=N)
 dr=np.zeros(len(z_dr))
 dr[np.abs(z_dr) <= h_width/2] = MaxRadVar

@@ -56,4 +56,9 @@ ax[0].plot(model.times,res_dynamics,label='resonance')
 
 # print('P={:.1e} W,rate={:.1e} Hz, radius {} mm, delta_0 {:.1e}, delta_c {:.1e}'.format(model.pump_powers[0],1/tuning_time,
 #                                                                                        model.r,model.delta_0, model.delta_c))
-model.plot_T_max_dynamics()
+# model.plot_T_max_dynamics()
+
+model.plot_T(1)
+#%%
+model.plot_modes_dynamics(step=3e3)
+#%%
