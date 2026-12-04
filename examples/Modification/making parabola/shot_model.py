@@ -86,8 +86,13 @@ FIRST_SHOT_ERV = float(erv_from_dose(1.0))  # nm, linear (additive) model amplit
 # =============================================================================
 # Writing models
 # =============================================================================
-def dose_profile(x, shots_z, weights=None, sigma=SHOT_SIGMA):
-    """Sum of unit-peak Gaussians (dose). weights - per-shot multiplicative factors."""
+def fwhm_to_sigma(fwhm):
+    return fwhm / (2 * np.sqrt(2 * np.log(2)))
+
+
+def dose_profile(x, shots_z, weights=None, fwhm=SHOT_FWHM):
+    """Sum of unit-peak Gaussians of width fwhm (μm) = dose. weights - per-shot multiplicative factors."""
+    sigma = fwhm_to_sigma(fwhm)
     shots_z = np.asarray(shots_z)
     if weights is None:
         weights = np.ones(len(shots_z))
@@ -100,18 +105,89 @@ def dose_profile(x, shots_z, weights=None, sigma=SHOT_SIGMA):
     return D
 
 
-def written_erv(x, shots_z, weights=None, model='dose'):
+def written_erv(x, shots_z, weights=None, model='dose', fwhm=SHOT_FWHM):
     """
     ERV written by a set of shots.
     model='dose'     : ERV = F(sum of Gaussians), F - saturation curve (baseline hypothesis)
     model='additive' : ERV = FIRST_SHOT_ERV * sum of Gaussians (no saturation)
     """
-    D = dose_profile(x, shots_z, weights)
+    D = dose_profile(x, shots_z, weights, fwhm)
     if model == 'dose':
         return erv_from_dose(D)
     elif model == 'additive':
         return FIRST_SHOT_ERV * D
     raise ValueError(model)
+
+
+def writing_order(n_shots, n_passes=1):
+    """
+    Order of writing for a plan with shots sorted left to right.
+    The plan is split into n_passes interleaved sub-plans (shots i, i+n, i+2n, ...), each covering the whole
+    parabola with 1/n of the dose; every pass goes left to right.
+    Returns (index of the pass for every shot, order number of every shot in time).
+    """
+    idx = np.arange(n_shots)
+    pass_id = idx % n_passes
+    order = np.argsort(pass_id * n_shots + idx, kind='stable')  # shots sorted by (pass, position)
+    t_rank = np.empty(n_shots, dtype=int)
+    t_rank[order] = np.arange(n_shots)
+    return pass_id, t_rank
+
+
+def apply_writing_errors(shots_z, amp_error=0.0, pos_error=0.0, drift=0.0, drift_length=1000.0,
+                         power_drift=0.0, power_corr_time=600.0, power_sensitivity=5.0, shot_period=1.1,
+                         n_passes=1, pass_pos_error=0.0, pass_amp_error=0.0, rng=None):
+    """
+    Random writing errors. Shots are assumed sorted left to right (as returned by make_plan).
+
+    Independent shot-to-shot errors:
+      amp_error         - relative std of the dose of every single shot (0.01 = 1 %);
+      pos_error         - std of the position of every shot, μm (stage repeatability).
+    Slow drift along z (not tied to time):
+      drift, drift_length - relative std of the dose and its correlation length, μm.
+    Laser power drift in time:
+      power_drift       - relative std of the laser power (0.01 = 1 %);
+      power_corr_time   - its correlation time, s (Ornstein–Uhlenbeck process);
+      power_sensitivity - d ln(dose)/d ln(power): 1 % of power changes the dose of a shot by
+                          power_sensitivity %; to be calibrated (thermal model / experiment);
+      shot_period       - s per shot (time = shot_period × order of writing).
+    Several passes (see writing_order): the profile is written in n_passes interleaved passes,
+    the stage goes back to the start between passes:
+      pass_pos_error    - std of a rigid shift of each pass, μm (re-positioning of the sample);
+      pass_amp_error    - relative std of the dose of each pass (e.g. transverse re-alignment in the beam).
+    Returns (shot positions, per-shot weights, shot times in s) to be passed to written_erv.
+    """
+    rng = np.random.default_rng() if rng is None else rng
+    z = np.array(shots_z, dtype=float)
+    n = len(z)
+    w = np.ones(n)
+    pass_id, t_rank = writing_order(n, n_passes)
+    t = t_rank * shot_period
+    if amp_error:
+        w *= np.clip(1 + amp_error * rng.standard_normal(n), 0, None)
+    if drift:
+        g = np.arange(z.min() - 3 * drift_length, z.max() + 3 * drift_length, drift_length / 20)
+        k = np.exp(-np.arange(-3 * drift_length, 3 * drift_length + 1e-9, drift_length / 20) ** 2
+                   / (2 * (drift_length / 2) ** 2))
+        f = np.convolve(rng.standard_normal(len(g)), k, mode='same')
+        w *= np.clip(1 + np.interp(z, g, f / np.std(f) * drift), 0, None)
+    if power_drift:
+        # OU process sampled in writing order: P(t) = 1 + power_drift * u(t), <u u> = exp(-|dt|/tau)
+        a = np.exp(-shot_period / power_corr_time)
+        u = np.empty(n)
+        u[0] = rng.standard_normal()
+        e = rng.standard_normal(n) * np.sqrt(1 - a ** 2)
+        for i in range(1, n):
+            u[i] = a * u[i - 1] + e[i]
+        P = 1 + power_drift * u                       # in time order
+        w *= np.clip(P[t_rank] ** power_sensitivity, 0, None)
+    if pass_amp_error:
+        w *= np.clip(1 + pass_amp_error * rng.standard_normal(n_passes), 0, None)[pass_id]
+    if pass_pos_error:
+        z = z + (pass_pos_error * rng.standard_normal(n_passes))[pass_id]
+    if pos_error:
+        z = z + pos_error * rng.standard_normal(n)
+    return z, w, t
 
 
 # =============================================================================
@@ -186,6 +262,24 @@ def analyse_modes(x, f, V, region, n_work=10, loc_threshold=0.99):
     consecutive = np.all(np.diff(use) == 1) and use[0] == 0
     res.update(ok_confined=bool(consecutive), FSR=np.diff(f[use]), idx=use)
     return res
+
+
+def count_modes_in_tolerance(x, f, V, region, FSR_target, tol=0.10, loc_threshold=0.99):
+    """
+    Number of consecutive modes starting from the deepest one (q = 0) that are localized in region
+    and whose neighbouring spacings FSR_q are all within ±tol of FSR_target.
+    """
+    P = V ** 2
+    P = P / P.sum(1)[:, None]
+    inside = (x >= region[0]) & (x <= region[1])
+    loc = P[:, inside].sum(1) >= loc_threshold
+    fsr = np.diff(f)
+    n = 0
+    for q in range(len(fsr)):
+        if not (loc[q] and loc[q + 1]) or abs(fsr[q] / FSR_target - 1) > tol:
+            break
+        n += 1
+    return n + 1 if n else 0
 
 
 def make_grid(L=10000.0, dx=5.0):

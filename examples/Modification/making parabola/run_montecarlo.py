@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
 """
 Task 6 of README.md (ТЗ): tolerances by Monte Carlo.
-Baseline: plan A (stage step 0.1 μm), l = 8 mm, pedestal 1 nm, 'dose' writing model.
+Baseline: plan A (stage step 0.1 μm), pedestal 0.3 nm, 'dose' writing model, single pass;
+30 MHz: l = 10 mm on a 12 mm sample, 60 and 90 MHz: l = 8 mm on a 10 mm sample.
+Laser power drift in time and multi-pass writing: see run_passes.py.
 Noise scenarios:
   - independent per-shot amplitude noise (multiplicative on the dose of each shot);
   - independent position jitter of each shot;
@@ -25,13 +27,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 rng = np.random.default_rng(1)
 
 FSRS = [30e6, 60e6, 90e6]
-L = 8000.0
-PEDESTAL = 1.0
+CASES = {30e6: (10000.0, 12000.0), 60e6: (8000.0, 10000.0), 90e6: (8000.0, 10000.0)}  # FSR: (l, sample)
+PEDESTAL = 0.3
 N_WORK = 10
 TOL = 0.10
 N_SAMPLES = 100
-x = make_grid(dx=5.0)
-region = (-L / 2 - 100, L / 2 + 100)
 
 SCENARIOS = [
     dict(name='амплитуда, независимо, 1 %', amp=0.01),
@@ -57,7 +57,7 @@ SCENARIOS = [
 
 def correlated_field(z, amp, Lc):
     """Gaussian random field with std=amp and Gaussian correlation length Lc (μm), sampled at z."""
-    g = np.arange(x[0] - 3 * Lc, x[-1] + 3 * Lc, Lc / 20)
+    g = np.arange(z.min() - 3 * Lc, z.max() + 3 * Lc, Lc / 20)
     w = rng.standard_normal(len(g))
     k = np.exp(-np.arange(-3 * Lc, 3 * Lc + 1e-9, Lc / 20) ** 2 / (2 * (Lc / 2) ** 2))
     f = np.convolve(w, k, mode='same')
@@ -65,7 +65,7 @@ def correlated_field(z, amp, Lc):
     return np.interp(z, g, f)
 
 
-def sample(shots, F, sc):
+def sample(shots, F, sc, x, region):
     z = shots.copy()
     wts = np.ones(len(z))
     if sc.get('amp'):
@@ -86,13 +86,15 @@ def sample(shots, F, sc):
     return bool(md <= TOL), md, np.mean(an['FSR']) / F - 1
 
 
-plans = {F: make_plan(x, F, L, PEDESTAL, kind='A', stage_step=0.1)[0] for F in FSRS}
+grids = {F: make_grid(L=CASES[F][1], dx=5.0) for F in FSRS}
+regions = {F: (-CASES[F][0] / 2 - 100, CASES[F][0] / 2 + 100) for F in FSRS}
+plans = {F: make_plan(grids[F], F, CASES[F][0], PEDESTAL, kind='A', stage_step=0.1)[0] for F in FSRS}
 out = []
 t0 = time.time()
 for sc in SCENARIOS:
     row = dict(sc)
     for F in FSRS:
-        res = [sample(plans[F], F, sc) for _ in range(N_SAMPLES)]
+        res = [sample(plans[F], F, sc, grids[F], regions[F]) for _ in range(N_SAMPLES)]
         ok = np.array([r[0] for r in res])
         md = np.array([r[1] for r in res])
         mean_dev = np.array([r[2] for r in res])
@@ -108,7 +110,7 @@ for sc in SCENARIOS:
         100 * (row['%d' % (F / 1e6)]['max_dev_p90'] or np.nan)) for F in FSRS), ' [%.0f s]' % (time.time() - t0))
 
 with open(os.path.join(HERE, 'results_montecarlo.json'), 'w', encoding='utf-8') as fh:
-    json.dump(dict(params=dict(l_mm=L / 1e3, pedestal=PEDESTAL, n_work=N_WORK, tol=TOL, n_samples=N_SAMPLES,
+    json.dump(dict(params=dict(cases={'%d' % (F / 1e6): dict(l_mm=CASES[F][0] / 1e3, sample_mm=CASES[F][1] / 1e3) for F in FSRS}, pedestal=PEDESTAL, n_work=N_WORK, tol=TOL, n_samples=N_SAMPLES,
                                plan='A, stage 0.1 um'), scenarios=out), fh, ensure_ascii=False, indent=1)
 
 fig, ax = plt.subplots(figsize=(11, 6))

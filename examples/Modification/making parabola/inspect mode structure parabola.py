@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
 """
-Inspect the mode structure of the parabola written by the CO2 laser (FSR 60 MHz)
-on a fiber with its own linear ERV growth (tilt).
+Inspect the mode structure of a parabola written by the CO2 laser on a fiber with its own linear ERV growth.
 
-ERV = (written by shot plan A, 'dose' model, see shot_model.py / write_plan.py) + fiber tilt.
+ERV = (written by the shot plan, with random writing errors) + fiber tilt.
 ERV convention: delta_lambda/lambda_0 = ERV/(R_0*n), ERV in nm, x in mkm.
-Run cell by cell (Spyder) or as a script.
+
+All settings are in the block below. Run cell by cell (Spyder) or as a script.
 """
 import os
 import sys
@@ -13,45 +13,81 @@ import numpy as np
 import matplotlib.pyplot as plt
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # helpers of this example
-from shot_model import (SNAP_model, make_grid, written_erv, fiber_tilt, required_depth,
-                        LAMBDA_0, R_0, N_REF)
+from shot_model import (SNAP_model, make_grid, written_erv, fiber_tilt, required_depth, apply_writing_errors,
+                        count_modes_in_tolerance, LAMBDA_0, R_0, N_REF, C_LIGHT)
 from write_plan import make_plan
 
-# --- choose a case ---------------------------------------------------------
-# '60MHz'      : FSR 60 MHz, l = 8 mm on a 10 mm sample
-# '30MHz_wide' : FSR 30 MHz, l = 12 mm on a 14 mm sample (wide parabola keeps FSR within
-#                ±10 % at fiber tilt up to ±2 nm/10 mm; with l = 8 mm it fails, see report.md, 4.1)
-CASE = '60MHz'
-CASES = {'60MHz': dict(FSR_target=60e6, l=8000, L_sample=10000),
-         '30MHz_wide': dict(FSR_target=30e6, l=12000, L_sample=14000)}
+# =============================================================================
+# SETTINGS
+# =============================================================================
+# --- target -------------------------------------------------------------------
+FSR_target = 60e6        # Hz, target axial FSR
+l = 8000                 # mkm, full width of the parabola (depth follows from FSR and l: δr ∝ l²·FSR²)
+pedestal = 0.3           # nm, uniform level under the parabola (keeps the edges smooth)
+FSR_tolerance = 0.10     # relative, for counting modes "in range"
+# examples: 30 MHz tilt-tolerant -> FSR_target=30e6, l=10000, L_sample=12000
 
-FSR_target = CASES[CASE]['FSR_target']  # Hz
-l = CASES[CASE]['l']                    # mkm, parabola width
-L_sample = CASES[CASE]['L_sample']      # mkm, sample (grid) length
-pedestal = 1.0          # nm
-tilt = 2.0              # nm per 10 mm, fiber's own linear ERV growth (zero at sample centre)
-stage_step = 0.1        # mkm, positioning step of the shot plan
+# --- sample -------------------------------------------------------------------
+L_sample = 10000         # mkm, sample length (computational grid); must be > l
+dx = 5                   # mkm, grid step (≤ FWHM/5; N = L_sample/dx points, the dense solver is ~N^3)
+tilt = 2.0               # nm per 10 mm, fiber's own linear ERV growth (zero at the sample centre)
 
-x = make_grid(L=L_sample, dx=5)   # mkm
+# --- shot plan ----------------------------------------------------------------
+plan_kind = 'A'          # 'A': one shot per position, variable spacing, positions rounded to stage_step
+                         # 'B': fixed grid with spacing grid_step, integer number of shots per position
+stage_step = 0.1         # mkm, plan A: positions are rounded to this step (stage resolution)
+grid_step = 5.0          # mkm, plan B: spacing of the positions
+plan_model = 'dose'      # model used to COMPUTE the plan: 'dose' (saturation curve) or 'additive'
+shot_FWHM_plan = 50.0    # mkm, single-shot Gaussian FWHM assumed when computing the plan
 
-shots, ERV_target, info = make_plan(x, FSR_target, l, pedestal, kind='A', stage_step=stage_step)
-ERV_written = written_erv(x, shots)
+# --- what really happens when writing ----------------------------------------
+real_model = 'dose'      # model of the real writing: 'dose' or 'additive'
+shot_FWHM_real = 50.0    # mkm, real single-shot FWHM (set ≠ shot_FWHM_plan to see a width mismatch)
+amp_error = 0.0          # relative std of a single shot dose, independent shot to shot (0.01 = 1 %)
+pos_error = 0.0          # mkm, std of a single shot position (stage accuracy), independent
+drift = 0.0              # relative std of a slow dose drift along z, not tied to time
+drift_length = 1000.0    # mkm, correlation length of that drift
+seed = 1                 # random seed (None -> new realisation every run)
+
+# --- laser power drift in time and writing in several passes -------------------
+power_drift = 0.01       # relative std of the laser power (0.01 = 1 %); 0 -> off
+power_corr_time = 600.0  # s, correlation time of the power drift (~10 min)
+power_sensitivity = 5.0  # d ln(dose)/d ln(power): 1 % of power -> power_sensitivity % of dose (TO BE CALIBRATED)
+shot_period = 1.1        # s per shot (100 ms on + cooling + stage move)
+n_passes = 16            # the plan is written in n interleaved passes, each = whole parabola with 1/n of the dose
+pass_pos_error = 5.0     # mkm, std of a rigid shift of each pass (re-positioning of the sample between passes)
+pass_amp_error = 0.0     # relative std of the dose of each pass (e.g. transverse re-alignment in the beam)
+
+# --- spectrogram ----------------------------------------------------------------
+res_width = 0.02e-3      # nm, HWHM of resonances (inner losses); must be < FSR in wavelength
+points_per_FSR = 5       # wavelength points per FSR
+spectrogram_scale = 'log'
+# =============================================================================
+
+#%% plan and written ERV
+x = make_grid(L=L_sample, dx=dx)
+shots, ERV_target, info = make_plan(x, FSR_target, l, pedestal, kind=plan_kind, model=plan_model,
+                                    d=grid_step, stage_step=stage_step, fwhm=shot_FWHM_plan)
+rng = np.random.default_rng(seed)
+z_real, weights, t_shots = apply_writing_errors(
+    shots, amp_error=amp_error, pos_error=pos_error, drift=drift, drift_length=drift_length,
+    power_drift=power_drift, power_corr_time=power_corr_time, power_sensitivity=power_sensitivity,
+    shot_period=shot_period, n_passes=n_passes, pass_pos_error=pass_pos_error, pass_amp_error=pass_amp_error,
+    rng=rng)
+ERV_written = written_erv(x, z_real, weights, model=real_model, fwhm=shot_FWHM_real)
 ERV = ERV_written + fiber_tilt(x, tilt)
-print('depth={:.3f} nm, shots={}, time={:.2f} h'.format(required_depth(FSR_target, l), info['n_shots'], info['time_h']))
 
-# wavelength window: from ~25 modes below the top of the profile up to slightly above it
-top = ERV.max()
-dERV_FSR = N_REF * R_0 * 1e3 * FSR_target / (299792458 / (LAMBDA_0 * 1e-9))  # nm of ERV per FSR
-ERV_window = (top - 25 * dERV_FSR, top + 3 * dERV_FSR)
-wave_min, wave_max = [LAMBDA_0 * (1 + e * 1e-3 / R_0 / N_REF) for e in ERV_window]
-res = 0.02e-3  # nm
-lambda_array = np.arange(wave_min, wave_max, res)
+FSR_lambda = LAMBDA_0 ** 2 * FSR_target / (C_LIGHT * 1e9)               # nm, FSR in wavelength
+dERV_FSR = N_REF * R_0 * 1e3 * FSR_lambda / LAMBDA_0                    # nm of ERV per FSR
+print('plan {}: depth={:.3f} nm, shots={}, positions={}, max shots/position={}, spacing {:.1f}..{:.1f} mkm, '
+      'time={:.2f} h in {} passes ({:.1f} min per pass)'.format(
+          plan_kind, required_depth(FSR_target, l), info['n_shots'], info['n_positions'],
+          info['max_shots_per_position'], info['min_spacing_um'], info['max_spacing_um'],
+          info['n_shots'] * shot_period / 3600, n_passes, info['n_shots'] * shot_period / 60 / n_passes))
+print('FSR = {:.3f} pm in wavelength = {:.1f} pm of ERV'.format(FSR_lambda * 1e3, dERV_FSR * 1e3))
 
-model = SNAP_model.SNAP(x, ERV, lambda_array, lambda_0=LAMBDA_0, res_width=0.02e-3, R_0=R_0, refractive_index=N_REF)
-model.set_taper_params(absS=np.sqrt(0.8), phaseS=0.0, ReD=0.00, ImD_exc=0e-3, Csquared=0.00001)
-
-#%% ERV
 fig = plt.figure(101)  # numbers 2,3 are used by SNAP.plot_ERV and plot_spectrum
+plt.clf()
 plt.plot(x, ERV_target, '--', label='target (written part)')
 plt.plot(x, ERV_written, label='written')
 plt.plot(x, fiber_tilt(x, tilt), ':', label='fiber tilt {} nm/10 mm'.format(tilt))
@@ -61,53 +97,97 @@ plt.ylabel('ERV, nm')
 plt.legend()
 plt.tight_layout()
 
+fig = plt.figure(102)
+plt.clf()
+inside = np.abs(x) < l / 2
+plt.plot(x[inside], (ERV_written - ERV_target)[inside] * 1e3)
+plt.axhspan(-dERV_FSR * 1e3, dERV_FSR * 1e3, color='orange', alpha=0.15, label='±1 FSR in ERV units')
+plt.xlabel(r'Position, $\mu$m')
+plt.ylabel('written − target, pm')
+plt.title('writing error')
+plt.legend()
+plt.tight_layout()
+
+fig = plt.figure(107)
+plt.clf()
+ax = fig.subplots(2, 1)
+ax[0].scatter(t_shots / 60, weights, c=np.arange(len(shots)) % n_passes, s=3, cmap='viridis')
+ax[0].set_xlabel('time, min')
+ax[0].set_ylabel('dose factor of a shot')
+ax[0].set_title('dose factor of every shot (colour = pass)')
+ax[1].scatter(shots, weights, c=np.arange(len(shots)) % n_passes, s=3, cmap='viridis')
+ax[1].set_xlabel(r'Position, $\mu$m')
+ax[1].set_ylabel('dose factor of a shot')
+plt.tight_layout()
+
 #%% number of shots vs coordinate
-bin_width = 50  # mkm (= shot FWHM)
-bins = np.arange(-l / 2 - bin_width, l / 2 + 2 * bin_width, bin_width)
+bin_width = 50  # mkm
+bins = np.arange(-L_sample / 2, L_sample / 2 + bin_width, bin_width)
 counts, edges = np.histogram(shots, bins=bins)
-fig = plt.figure(104)
+fig = plt.figure(103)
+plt.clf()
 ax = fig.subplots()
 ax.bar(edges[:-1], counts, width=bin_width, align='edge', alpha=0.7)
 ax.set_xlabel(r'Position, $\mu$m')
 ax.set_ylabel('Shots per {:.0f} '.format(bin_width) + r'$\mu$m')
-ax.set_title('Shot plan: {} shots, min spacing {:.1f} '.format(info['n_shots'], info['min_spacing_um']) + r'$\mu$m')
+ax.set_title('Plan {}: {} shots'.format(plan_kind, info['n_shots']))
 ax2 = ax.twinx()
 ax2.plot(np.sort(shots), np.arange(1, len(shots) + 1), 'k', lw=1)
 ax2.set_ylabel('Cumulative number of shots')
+ax.set_xlim(-l / 2 - 300, l / 2 + 300)
 plt.tight_layout()
 
-#%% modes and FSR
+#%% modes and FSR (all bound modes)
+ERV_max = ERV.max()
+wave_min = LAMBDA_0 - 3 * FSR_lambda                                      # just below ERV = 0
+wave_max = LAMBDA_0 * (1 + (ERV_max + 3 * dERV_FSR) * 1e-3 / R_0 / N_REF)  # above the top
+lambda_array = np.arange(wave_min, wave_max, FSR_lambda / points_per_FSR)
+
+model = SNAP_model.SNAP(x, ERV, lambda_array, lambda_0=LAMBDA_0, res_width=res_width, R_0=R_0,
+                        refractive_index=N_REF)
+model.set_taper_params(absS=np.sqrt(0.8), phaseS=0.0, ReD=0.00, ImD_exc=0e-3, Csquared=0.00001)
 model.find_modes()
 model.calculate_mode_lengths()
-FSR = model.get_FSR() * 1e3  # MHz (mode_wavelengths go from the deepest mode)
-print('number of modes:', model.mode_number)
-print('FSR_q, MHz (q=0..9):', np.round(FSR[:10], 2))
+freqs = C_LIGHT / (model.mode_wavelengths * 1e-9)  # Hz, ascending (q = 0 is the deepest mode)
+FSR = np.diff(freqs) / 1e6                         # MHz
+N_ok = count_modes_in_tolerance(x, freqs, model.mode_distribs, (-l / 2 - 100, l / 2 + 100),
+                                FSR_target, FSR_tolerance)
 centre_q0 = np.sum(x * model.mode_distribs[0] ** 2) / np.sum(model.mode_distribs[0] ** 2)
+print('bound modes: {}; consecutive modes from q=0 with FSR within ±{:.0f} %: {}'.format(
+    model.mode_number, FSR_tolerance * 100, N_ok))
+print('FSR_q, MHz (q=0..9):', np.round(FSR[:10], 2))
 print('centre of q=0 mode: {:.0f} mkm, length L_0={:.0f} mkm'.format(centre_q0, model.mode_lengths[0]))
 
-fig = plt.figure(102)
-plt.plot(np.arange(len(FSR[:30])), FSR[:30], 'o-')
-plt.axhspan(FSR_target / 1e6 * 0.9, FSR_target / 1e6 * 1.1, color='g', alpha=0.15, label='±10 %')
+fig = plt.figure(104)
+plt.clf()
+plt.plot(np.arange(len(FSR)), FSR, '.-')
+plt.axhspan(FSR_target / 1e6 * (1 - FSR_tolerance), FSR_target / 1e6 * (1 + FSR_tolerance),
+            color='g', alpha=0.15, label='±{:.0f} %'.format(FSR_tolerance * 100))
+if N_ok:
+    plt.axvline(N_ok - 1, color='g', ls='--', label='{} modes in range'.format(N_ok))
+plt.ylim(0, FSR_target / 1e6 * 2)
 plt.xlabel('q')
 plt.ylabel('FSR_q, MHz')
 plt.legend()
 plt.tight_layout()
 
-fig = plt.figure(103)
+fig = plt.figure(105)
+plt.clf()
 ERV_levels = (model.mode_wavelengths - LAMBDA_0) / LAMBDA_0 * R_0 * N_REF * 1e3
 plt.plot(x, ERV, 'k')
-for q in range(10):
+step = max(1, model.mode_number // 30)  # draw at most ~30 modes
+for q in range(0, model.mode_number, step):
     p = model.mode_distribs[q] ** 2
     m = p > 0.01
-    plt.plot(x[m], ERV_levels[q] + 0.9 * dERV_FSR * p[m])
-plt.ylim(ERV_levels[9] - 4 * dERV_FSR, top + 3 * dERV_FSR)
+    plt.plot(x[m], ERV_levels[q] + 0.9 * step * dERV_FSR * p[m], lw=0.8)
 plt.xlabel(r'Position, $\mu$m')
 plt.ylabel('ERV, nm')
-plt.title('first 10 modes, |Z|^2')
+plt.title('modes q = 0, {}, {}, ... (|Z|$^2$)'.format(step, 2 * step))
 plt.tight_layout()
 
-#%% spectrogram (takes ~1 min)
-model.plot_spectrogram(scale='log', ERV_axis=True, plot_ERV=True)
+#%% spectrogram over all bound modes
+print('spectrogram: {} wavelengths x {} positions, {} modes'.format(len(lambda_array), len(x), model.mode_number))
+model.plot_spectrogram(scale=spectrogram_scale, ERV_axis=True, plot_ERV=True)
 plt.xlim(-l / 2 - 300, l / 2 + 300)
 
 #%% spectrum at the centre of the q=0 mode

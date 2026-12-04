@@ -1,0 +1,637 @@
+{
+ "power": {
+  "power_drift": 0.01,
+  "power_corr_time": 600.0,
+  "shot_period": 1.1
+ },
+ "pedestal": 0.3,
+ "n_samples": 30,
+ "n_work": 10,
+ "cases": {
+  "30": {
+   "FSR_MHz": 30.0,
+   "l_mm": 10.0,
+   "sample_mm": 12.0,
+   "n_shots": 666,
+   "time_h": 0.20350000000000001
+  },
+  "60": {
+   "FSR_MHz": 60.0,
+   "l_mm": 8.0,
+   "sample_mm": 10.0,
+   "n_shots": 1165,
+   "time_h": 0.35597222222222225
+  },
+  "90": {
+   "FSR_MHz": 90.0,
+   "l_mm": 8.0,
+   "sample_mm": 10.0,
+   "n_shots": 2814,
+   "time_h": 0.8598333333333333
+  }
+ },
+ "results": [
+  {
+   "power_sensitivity": 5,
+   "pass_pos_error": 0.0,
+   "n_passes": 1,
+   "label": "S=5, сдвиг прохода 0 мкм",
+   "30": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "time_per_pass_min": 12.21
+   },
+   "60": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "time_per_pass_min": 21.358333333333334
+   },
+   "90": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "time_per_pass_min": 51.59
+   }
+  },
+  {
+   "power_sensitivity": 5,
+   "pass_pos_error": 0.0,
+   "n_passes": 2,
+   "label": "S=5, сдвиг прохода 0 мкм",
+   "30": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "time_per_pass_min": 6.105
+   },
+   "60": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "time_per_pass_min": 10.679166666666667
+   },
+   "90": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "time_per_pass_min": 25.795
+   }
+  },
+  {
+   "power_sensitivity": 5,
+   "pass_pos_error": 0.0,
+   "n_passes": 4,
+   "label": "S=5, сдвиг прохода 0 мкм",
+   "30": {
+    "P_ok": 0.3333333333333333,
+    "N_ok_median": 1.0,
+    "time_per_pass_min": 3.0525
+   },
+   "60": {
+    "P_ok": 0.16666666666666666,
+    "N_ok_median": 0.0,
+    "time_per_pass_min": 5.339583333333334
+   },
+   "90": {
+    "P_ok": 0.06666666666666667,
+    "N_ok_median": 0.0,
+    "time_per_pass_min": 12.8975
+   }
+  },
+  {
+   "power_sensitivity": 5,
+   "pass_pos_error": 0.0,
+   "n_passes": 8,
+   "label": "S=5, сдвиг прохода 0 мкм",
+   "30": {
+    "P_ok": 0.9333333333333333,
+    "N_ok_median": 68.0,
+    "time_per_pass_min": 1.52625
+   },
+   "60": {
+    "P_ok": 0.8,
+    "N_ok_median": 88.0,
+    "time_per_pass_min": 2.669791666666667
+   },
+   "90": {
+    "P_ok": 0.3333333333333333,
+    "N_ok_median": 2.0,
+    "time_per_pass_min": 6.44875
+   }
+  },
+  {
+   "power_sensitivity": 5,
+   "pass_pos_error": 0.0,
+   "n_passes": 16,
+   "label": "S=5, сдвиг прохода 0 мкм",
+   "30": {
+    "P_ok": 1.0,
+    "N_ok_median": 29.0,
+    "time_per_pass_min": 0.763125
+   },
+   "60": {
+    "P_ok": 0.9666666666666667,
+    "N_ok_median": 64.0,
+    "time_per_pass_min": 1.3348958333333334
+   },
+   "90": {
+    "P_ok": 0.8,
+    "N_ok_median": 132.0,
+    "time_per_pass_min": 3.224375
+   }
+  },
+  {
+   "power_sensitivity": 5,
+   "pass_pos_error": 0.0,
+   "n_passes": 32,
+   "label": "S=5, сдвиг прохода 0 мкм",
+   "30": {
+    "P_ok": 0.03333333333333333,
+    "N_ok_median": 6.0,
+    "time_per_pass_min": 0.3815625
+   },
+   "60": {
+    "P_ok": 1.0,
+    "N_ok_median": 19.0,
+    "time_per_pass_min": 0.6674479166666667
+   },
+   "90": {
+    "P_ok": 1.0,
+    "N_ok_median": 78.0,
+    "time_per_pass_min": 1.6121875
+   }
+  },
+  {
+   "power_sensitivity": 5,
+   "pass_pos_error": 0.0,
+   "n_passes": 64,
+   "label": "S=5, сдвиг прохода 0 мкм",
+   "30": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "time_per_pass_min": 0.19078125
+   },
+   "60": {
+    "P_ok": 0.06666666666666667,
+    "N_ok_median": 4.0,
+    "time_per_pass_min": 0.33372395833333335
+   },
+   "90": {
+    "P_ok": 1.0,
+    "N_ok_median": 23.0,
+    "time_per_pass_min": 0.80609375
+   }
+  },
+  {
+   "power_sensitivity": 5,
+   "pass_pos_error": 5.0,
+   "n_passes": 1,
+   "label": "S=5, сдвиг прохода 5 мкм",
+   "30": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "time_per_pass_min": 12.21
+   },
+   "60": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "time_per_pass_min": 21.358333333333334
+   },
+   "90": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "time_per_pass_min": 51.59
+   }
+  },
+  {
+   "power_sensitivity": 5,
+   "pass_pos_error": 5.0,
+   "n_passes": 2,
+   "label": "S=5, сдвиг прохода 5 мкм",
+   "30": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "time_per_pass_min": 6.105
+   },
+   "60": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "time_per_pass_min": 10.679166666666667
+   },
+   "90": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "time_per_pass_min": 25.795
+   }
+  },
+  {
+   "power_sensitivity": 5,
+   "pass_pos_error": 5.0,
+   "n_passes": 4,
+   "label": "S=5, сдвиг прохода 5 мкм",
+   "30": {
+    "P_ok": 0.5,
+    "N_ok_median": 36.0,
+    "time_per_pass_min": 3.0525
+   },
+   "60": {
+    "P_ok": 0.3,
+    "N_ok_median": 2.5,
+    "time_per_pass_min": 5.339583333333334
+   },
+   "90": {
+    "P_ok": 0.03333333333333333,
+    "N_ok_median": 0.0,
+    "time_per_pass_min": 12.8975
+   }
+  },
+  {
+   "power_sensitivity": 5,
+   "pass_pos_error": 5.0,
+   "n_passes": 8,
+   "label": "S=5, сдвиг прохода 5 мкм",
+   "30": {
+    "P_ok": 0.8333333333333334,
+    "N_ok_median": 67.5,
+    "time_per_pass_min": 1.52625
+   },
+   "60": {
+    "P_ok": 0.6666666666666666,
+    "N_ok_median": 86.5,
+    "time_per_pass_min": 2.669791666666667
+   },
+   "90": {
+    "P_ok": 0.4,
+    "N_ok_median": 0.0,
+    "time_per_pass_min": 6.44875
+   }
+  },
+  {
+   "power_sensitivity": 5,
+   "pass_pos_error": 5.0,
+   "n_passes": 16,
+   "label": "S=5, сдвиг прохода 5 мкм",
+   "30": {
+    "P_ok": 1.0,
+    "N_ok_median": 26.0,
+    "time_per_pass_min": 0.763125
+   },
+   "60": {
+    "P_ok": 1.0,
+    "N_ok_median": 62.0,
+    "time_per_pass_min": 1.3348958333333334
+   },
+   "90": {
+    "P_ok": 0.9333333333333333,
+    "N_ok_median": 113.0,
+    "time_per_pass_min": 3.224375
+   }
+  },
+  {
+   "power_sensitivity": 5,
+   "pass_pos_error": 5.0,
+   "n_passes": 32,
+   "label": "S=5, сдвиг прохода 5 мкм",
+   "30": {
+    "P_ok": 0.03333333333333333,
+    "N_ok_median": 6.0,
+    "time_per_pass_min": 0.3815625
+   },
+   "60": {
+    "P_ok": 1.0,
+    "N_ok_median": 18.0,
+    "time_per_pass_min": 0.6674479166666667
+   },
+   "90": {
+    "P_ok": 1.0,
+    "N_ok_median": 74.0,
+    "time_per_pass_min": 1.6121875
+   }
+  },
+  {
+   "power_sensitivity": 5,
+   "pass_pos_error": 5.0,
+   "n_passes": 64,
+   "label": "S=5, сдвиг прохода 5 мкм",
+   "30": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "time_per_pass_min": 0.19078125
+   },
+   "60": {
+    "P_ok": 0.06666666666666667,
+    "N_ok_median": 4.0,
+    "time_per_pass_min": 0.33372395833333335
+   },
+   "90": {
+    "P_ok": 1.0,
+    "N_ok_median": 22.0,
+    "time_per_pass_min": 0.80609375
+   }
+  },
+  {
+   "power_sensitivity": 10,
+   "pass_pos_error": 5.0,
+   "n_passes": 1,
+   "label": "S=10, сдвиг прохода 5 мкм",
+   "30": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "time_per_pass_min": 12.21
+   },
+   "60": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "time_per_pass_min": 21.358333333333334
+   },
+   "90": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "time_per_pass_min": 51.59
+   }
+  },
+  {
+   "power_sensitivity": 10,
+   "pass_pos_error": 5.0,
+   "n_passes": 2,
+   "label": "S=10, сдвиг прохода 5 мкм",
+   "30": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "time_per_pass_min": 6.105
+   },
+   "60": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "time_per_pass_min": 10.679166666666667
+   },
+   "90": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "time_per_pass_min": 25.795
+   }
+  },
+  {
+   "power_sensitivity": 10,
+   "pass_pos_error": 5.0,
+   "n_passes": 4,
+   "label": "S=10, сдвиг прохода 5 мкм",
+   "30": {
+    "P_ok": 0.03333333333333333,
+    "N_ok_median": 0.0,
+    "time_per_pass_min": 3.0525
+   },
+   "60": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "time_per_pass_min": 5.339583333333334
+   },
+   "90": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "time_per_pass_min": 12.8975
+   }
+  },
+  {
+   "power_sensitivity": 10,
+   "pass_pos_error": 5.0,
+   "n_passes": 8,
+   "label": "S=10, сдвиг прохода 5 мкм",
+   "30": {
+    "P_ok": 0.3,
+    "N_ok_median": 0.0,
+    "time_per_pass_min": 1.52625
+   },
+   "60": {
+    "P_ok": 0.16666666666666666,
+    "N_ok_median": 0.0,
+    "time_per_pass_min": 2.669791666666667
+   },
+   "90": {
+    "P_ok": 0.03333333333333333,
+    "N_ok_median": 0.0,
+    "time_per_pass_min": 6.44875
+   }
+  },
+  {
+   "power_sensitivity": 10,
+   "pass_pos_error": 5.0,
+   "n_passes": 16,
+   "label": "S=10, сдвиг прохода 5 мкм",
+   "30": {
+    "P_ok": 0.6666666666666666,
+    "N_ok_median": 23.0,
+    "time_per_pass_min": 0.763125
+   },
+   "60": {
+    "P_ok": 0.6666666666666666,
+    "N_ok_median": 61.0,
+    "time_per_pass_min": 1.3348958333333334
+   },
+   "90": {
+    "P_ok": 0.26666666666666666,
+    "N_ok_median": 0.0,
+    "time_per_pass_min": 3.224375
+   }
+  },
+  {
+   "power_sensitivity": 10,
+   "pass_pos_error": 5.0,
+   "n_passes": 32,
+   "label": "S=10, сдвиг прохода 5 мкм",
+   "30": {
+    "P_ok": 0.0,
+    "N_ok_median": 4.0,
+    "time_per_pass_min": 0.3815625
+   },
+   "60": {
+    "P_ok": 0.9333333333333333,
+    "N_ok_median": 17.0,
+    "time_per_pass_min": 0.6674479166666667
+   },
+   "90": {
+    "P_ok": 1.0,
+    "N_ok_median": 73.0,
+    "time_per_pass_min": 1.6121875
+   }
+  },
+  {
+   "power_sensitivity": 10,
+   "pass_pos_error": 5.0,
+   "n_passes": 64,
+   "label": "S=10, сдвиг прохода 5 мкм",
+   "30": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "time_per_pass_min": 0.19078125
+   },
+   "60": {
+    "P_ok": 0.0,
+    "N_ok_median": 2.0,
+    "time_per_pass_min": 0.33372395833333335
+   },
+   "90": {
+    "P_ok": 1.0,
+    "N_ok_median": 21.0,
+    "time_per_pass_min": 0.80609375
+   }
+  },
+  {
+   "power_sensitivity": 5,
+   "pass_pos_error": 5.0,
+   "pos_error": 0.5,
+   "pass_amp_error": 0.02,
+   "n_passes": 1,
+   "label": "S=5, сдвиг прохода 5 мкм, выстрел ±0.5 мкм, доза прохода ±2 %",
+   "30": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "time_per_pass_min": 12.21
+   },
+   "60": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "time_per_pass_min": 21.358333333333334
+   },
+   "90": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "time_per_pass_min": 51.59
+   }
+  },
+  {
+   "power_sensitivity": 5,
+   "pass_pos_error": 5.0,
+   "pos_error": 0.5,
+   "pass_amp_error": 0.02,
+   "n_passes": 2,
+   "label": "S=5, сдвиг прохода 5 мкм, выстрел ±0.5 мкм, доза прохода ±2 %",
+   "30": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "time_per_pass_min": 6.105
+   },
+   "60": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "time_per_pass_min": 10.679166666666667
+   },
+   "90": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "time_per_pass_min": 25.795
+   }
+  },
+  {
+   "power_sensitivity": 5,
+   "pass_pos_error": 5.0,
+   "pos_error": 0.5,
+   "pass_amp_error": 0.02,
+   "n_passes": 4,
+   "label": "S=5, сдвиг прохода 5 мкм, выстрел ±0.5 мкм, доза прохода ±2 %",
+   "30": {
+    "P_ok": 0.3,
+    "N_ok_median": 2.0,
+    "time_per_pass_min": 3.0525
+   },
+   "60": {
+    "P_ok": 0.3333333333333333,
+    "N_ok_median": 2.5,
+    "time_per_pass_min": 5.339583333333334
+   },
+   "90": {
+    "P_ok": 0.03333333333333333,
+    "N_ok_median": 0.0,
+    "time_per_pass_min": 12.8975
+   }
+  },
+  {
+   "power_sensitivity": 5,
+   "pass_pos_error": 5.0,
+   "pos_error": 0.5,
+   "pass_amp_error": 0.02,
+   "n_passes": 8,
+   "label": "S=5, сдвиг прохода 5 мкм, выстрел ±0.5 мкм, доза прохода ±2 %",
+   "30": {
+    "P_ok": 0.8,
+    "N_ok_median": 66.0,
+    "time_per_pass_min": 1.52625
+   },
+   "60": {
+    "P_ok": 0.6333333333333333,
+    "N_ok_median": 86.5,
+    "time_per_pass_min": 2.669791666666667
+   },
+   "90": {
+    "P_ok": 0.4,
+    "N_ok_median": 3.5,
+    "time_per_pass_min": 6.44875
+   }
+  },
+  {
+   "power_sensitivity": 5,
+   "pass_pos_error": 5.0,
+   "pos_error": 0.5,
+   "pass_amp_error": 0.02,
+   "n_passes": 16,
+   "label": "S=5, сдвиг прохода 5 мкм, выстрел ±0.5 мкм, доза прохода ±2 %",
+   "30": {
+    "P_ok": 0.8333333333333334,
+    "N_ok_median": 25.5,
+    "time_per_pass_min": 0.763125
+   },
+   "60": {
+    "P_ok": 0.9333333333333333,
+    "N_ok_median": 62.0,
+    "time_per_pass_min": 1.3348958333333334
+   },
+   "90": {
+    "P_ok": 0.8666666666666667,
+    "N_ok_median": 114.0,
+    "time_per_pass_min": 3.224375
+   }
+  },
+  {
+   "power_sensitivity": 5,
+   "pass_pos_error": 5.0,
+   "pos_error": 0.5,
+   "pass_amp_error": 0.02,
+   "n_passes": 32,
+   "label": "S=5, сдвиг прохода 5 мкм, выстрел ±0.5 мкм, доза прохода ±2 %",
+   "30": {
+    "P_ok": 0.03333333333333333,
+    "N_ok_median": 6.0,
+    "time_per_pass_min": 0.3815625
+   },
+   "60": {
+    "P_ok": 0.9666666666666667,
+    "N_ok_median": 18.0,
+    "time_per_pass_min": 0.6674479166666667
+   },
+   "90": {
+    "P_ok": 1.0,
+    "N_ok_median": 73.5,
+    "time_per_pass_min": 1.6121875
+   }
+  },
+  {
+   "power_sensitivity": 5,
+   "pass_pos_error": 5.0,
+   "pos_error": 0.5,
+   "pass_amp_error": 0.02,
+   "n_passes": 64,
+   "label": "S=5, сдвиг прохода 5 мкм, выстрел ±0.5 мкм, доза прохода ±2 %",
+   "30": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "time_per_pass_min": 0.19078125
+   },
+   "60": {
+    "P_ok": 0.0,
+    "N_ok_median": 4.0,
+    "time_per_pass_min": 0.33372395833333335
+   },
+   "90": {
+    "P_ok": 1.0,
+    "N_ok_median": 21.0,
+    "time_per_pass_min": 0.80609375
+   }
+  }
+ ]
+}

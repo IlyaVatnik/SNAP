@@ -24,7 +24,7 @@ os.makedirs(FIG, exist_ok=True)
 
 FSRS = [30e6, 60e6, 90e6]
 L_BASE = 8000.0      # μm, parabola width (baseline)
-PEDESTAL = 1.0       # nm
+PEDESTAL = 0.3       # nm
 N_WORK = 10          # number of FSRs (modes q=0..10) in the working range
 TOL = 0.10           # FSR tolerance
 TILTS = [-2, -1, -0.5, 0, 0.5, 1, 2]  # nm per 10 mm
@@ -107,7 +107,7 @@ results['plans'] = plans
 # -----------------------------------------------------------------------------
 tilt_res = {}
 for l in [5000.0, 8000.0]:
-    for C in [0.5, 1.0]:
+    for C in [0.3, 1.0]:
         for F in FSRS:
             shots, T, info = make_plan(x, F, l, C, **BASE_PLAN)
             W = written_erv(x, shots)
@@ -123,7 +123,7 @@ results['tilt'] = tilt_res
 
 print('\ntilt (plan A, 0.1 um): max |FSR dev| over q<%d, %% ; X = modes not confined' % N_WORK)
 for l in [5000.0, 8000.0]:
-    for C in [0.5, 1.0]:
+    for C in [0.3, 1.0]:
         for F in FSRS:
             row = []
             for a in TILTS:
