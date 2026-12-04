@@ -293,6 +293,49 @@ class SNAP():
         return Dint
     
     
+    def _ensure_modes(self):
+        if self.mode_wavelengths is None:
+            self.find_modes()
+    
+    def plot_FSR(self,number_of_modes=None):
+        '''
+        plot axial FSR (GHz) between modes q and q+1 versus axial mode number q
+        q=0 is the fundamental axial mode (longest wavelength)
+        '''
+        self._ensure_modes()
+        FSR=self.get_FSR(number_of_modes)
+        q=np.arange(len(FSR))
+        fig=plt.figure()
+        plt.plot(q,FSR,'o-')
+        plt.xlabel('Axial mode number q')
+        plt.ylabel(r'FSR$_q=\nu_{q+1}-\nu_q$, GHz')
+        plt.title('Axial FSR')
+        plt.grid(True)
+        plt.tight_layout()
+        return fig
+    
+    def plot_Dint(self,pump_mode,number_of_modes=None):
+        '''
+        plot integrated dispersion Dint (GHz) versus axial mode number q
+        Dint_q = nu_q - nu_pump - (q-pump_mode)*FSR, FSR is taken at the pump mode
+        q=0 is the fundamental axial mode (longest wavelength)
+        '''
+        self._ensure_modes()
+        Dint=self.get_Dint(pump_mode,number_of_modes)
+        q=np.arange(len(Dint))
+        fig=plt.figure()
+        plt.plot(q,Dint,'o-')
+        plt.plot(q[pump_mode],Dint[pump_mode],'r*',markersize=12,label='pump, q={}'.format(pump_mode))
+        plt.axhline(0,color='gray',lw=0.8)
+        plt.xlabel('Axial mode number q')
+        plt.ylabel(r'D$_{int}$, GHz')
+        plt.title('Integrated dispersion')
+        plt.legend()
+        plt.grid(True)
+        plt.tight_layout()
+        return fig
+    
+    
     def GreenFunctionXX(self,eigvals,eigvecs,wavelength):
         '''
         G(x,x) for all x. eigvecs must be normalized on integral (psi**2 dx)=1
