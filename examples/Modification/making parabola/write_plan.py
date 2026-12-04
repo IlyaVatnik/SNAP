@@ -17,6 +17,11 @@ SHOT_PERIOD_S = 1.1  # s per shot (100 ms on + ~1 s cooling, as in several_shots
 
 
 def shot_density(x, erv_target, model='dose'):
+    """
+    Shot density ρ(z), shots per μm, needed to write erv_target (nm) on the grid x (μm).
+    model='dose'     - the dose D(z) is converted to ERV through the saturation curve (shot_model.py);
+    model='additive' - every shot adds FIRST_SHOT_ERV·Gaussian, no saturation.
+    """
     if model == 'dose':
         D = dose_from_erv(erv_target)
     else:  # plan for the additive (linear) model
@@ -24,7 +29,13 @@ def shot_density(x, erv_target, model='dose'):
     return D / (np.sqrt(2 * np.pi) * SHOT_SIGMA)
 
 
-def plan_A(x, rho, stage_step=1.0):
+def plan_A(x, rho, stage_step=0.1):
+    """
+    Plan A: one shot per position, variable spacing.
+    Shot i is placed where the cumulative number of shots ∫ρ dz equals i + 1/2,
+    then the position is rounded to the positioning step stage_step (μm).
+    Returns an array of shot positions z_i (μm), one entry per shot.
+    """
     dx = x[1] - x[0]
     Q = np.concatenate([[0], np.cumsum(0.5 * (rho[1:] + rho[:-1]) * dx)])
     n = int(np.floor(Q[-1]))
@@ -33,6 +44,11 @@ def plan_A(x, rho, stage_step=1.0):
 
 
 def plan_B(x, rho, d=20.0):
+    """
+    Plan B: fixed grid of positions with spacing d (μm), integer number of shots per position.
+    The rounding error is carried over to the next position (error diffusion).
+    Returns (shot positions with repeats, unique positions, number of shots at each position).
+    """
     grid = np.arange(x[0], x[-1] + d / 2, d)
     want = np.interp(grid, x, rho) * d
     counts = np.zeros(len(grid), dtype=int)
@@ -45,7 +61,52 @@ def plan_B(x, rho, d=20.0):
     return np.repeat(grid, counts), grid[counts > 0], counts[counts > 0]
 
 
-def make_plan(x, FSR_Hz, l, pedestal, kind='A', model='dose', d=20.0, stage_step=1.0):
+def make_plan(x, FSR_Hz, l, pedestal, kind='A', model='dose', d=20.0, stage_step=0.1):
+    """
+    Shot plan for a target 'pedestal + parabola' with a given axial FSR.
+
+    Parameters
+    ----------
+    x : array, μm
+        Uniform grid along the fiber (e.g. shot_model.make_grid(L=10000, dx=5)).
+        It must cover the whole parabola (|z| ≤ l/2); the parabola is centred at z = 0.
+    FSR_Hz : float, Hz
+        Target axial FSR, e.g. 30e6. Together with l it defines the depth δr (shot_model.required_depth),
+        δr ∝ l²·FSR². The written peak, pedestal + δr, must stay below the saturation R_s ≈ 10.6 nm.
+    l : float, μm
+        Full width of the parabola (ERV of the parabola part is 0 at z = ±l/2).
+        Wider parabola at the same FSR -> deeper, more modes in the parabola, more shots,
+        more tolerant to the fiber tilt (see report.md, 4.1).
+    pedestal : float, nm
+        Uniform level C under the parabola. Shape (and FSR) does not depend on it; it keeps the edges
+        writable and raises the barrier against the fiber tilt (C ≳ tilt·l/2). Baseline: 1 nm.
+    kind : 'A' or 'B'
+        'A' - one shot per position, variable spacing, rounded to stage_step (baseline);
+        'B' - fixed grid with spacing d, several shots per position.
+    model : 'dose' or 'additive'
+        Writing model used to compute the plan (see shot_model.written_erv).
+    d : float, μm
+        Grid spacing for kind='B' only. 20 μm is too coarse (FSR errors 10–24 %), ≤ 5 μm recommended.
+    stage_step : float, μm
+        Positioning step for kind='A' only: shot positions are rounded to it.
+        0.1 μm -> FSR_q errors ≲ 0.3 %; 1 μm -> up to ~6 % (report.md, section 3).
+
+    Returns
+    -------
+    shots : array, μm
+        Positions of all shots in writing order (left to right), one entry per shot.
+    T : array, nm
+        Target ERV on the grid x (what has to be written, without the fiber tilt).
+    info : dict
+        Summary: depth_nm, n_shots, n_positions, max_shots_per_position, min/max spacing (μm),
+        time_h (at SHOT_PERIOD_S per shot).
+
+    Example
+    -------
+    >>> x = make_grid(L=12000, dx=5)
+    >>> shots, T, info = make_plan(x, 30e6, l=10000, pedestal=1.0, kind='A', stage_step=0.1)
+    >>> np.savetxt('plan_30MHz.txt', shots, fmt='%.1f', header='shot positions, um')
+    """
     depth = required_depth(FSR_Hz, l)
     T = target_erv(x, depth, l, pedestal)
     rho = shot_density(x, T, model)
