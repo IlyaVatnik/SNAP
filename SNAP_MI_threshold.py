@@ -446,9 +446,9 @@ class SNAP_nonlinear_system:
                     
                     Disp = (D_in[self.q0 + mu] + D_in[self.q0 - mu]) / 2
                     
-                    F = np.sqrt(P * self.delta_c / (self.I_vec *  self.L_eff_q0) / self.n**2 / EPSILON_0)
+                    F = np.sqrt(P * self.delta_c / (self.I_vec *  self.L_eff_q0) / np.squeeze(self.n)**2 / EPSILON_0) # scalar, otherwise A_vals becomes 2D
                     A_vals = np.linspace(np.sqrt(delta1 * delta2) / np.sqrt(g12 * g21), 
-                                        F**2 / (self.delta_c+self.delta_0)**2, 100)
+                                        F**2 / (self.delta_c+self.delta_0)**2, 100).ravel() # 1D even if g or n are arrays of length 1
                     
                     # Calculate frequency deviations
                     dW5_new = (-(g11 + g22) * A_vals + Disp + 

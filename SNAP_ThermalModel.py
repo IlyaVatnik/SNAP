@@ -139,7 +139,7 @@ class SNAP_ThermalModel():
         
         self.active_cooling=False
         
-        temp=importlib.util.spec_from_file_location("medium_name",pathname+"\\media_params\\"+medium_name+'.py')
+        temp=importlib.util.spec_from_file_location("medium_name",os.path.join(pathname,'media_params',medium_name+'.py'))
         self.medium = importlib.util.module_from_spec(temp)
         self.medium_name=medium_name
         temp.loader.exec_module(self.medium)
