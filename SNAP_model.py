@@ -462,10 +462,16 @@ class SNAP():
             temp=self.transmission
         if scale=='log':
             temp=10*np.log10(temp)
-        try:
-            im = ax_Wavelengths.pcolorfast(self.x,self.lambdas,temp,cmap=self.Cmap)
-        except:
-            im = ax_Wavelengths.pcolor(self.x,self.lambdas,temp, cmap=self.Cmap)
+        x=np.asarray(self.x); w=np.asarray(self.lambdas)
+        def _is_uniform(a):
+            d=np.diff(a)
+            return np.allclose(d,d[0],rtol=1e-3,atol=0)
+        if _is_uniform(x) and _is_uniform(w):
+            # fast path: draw as a single image; ranges are cell edges
+            dx2=(x[1]-x[0])/2; dw2=(w[1]-w[0])/2
+            im = ax_Wavelengths.pcolorfast((x[0]-dx2,x[-1]+dx2),(w[0]-dw2,w[-1]+dw2),temp,cmap=self.Cmap)
+        else:
+            im = ax_Wavelengths.pcolormesh(x,w,temp,cmap=self.Cmap,shading='nearest')
         if scale=='lin':
             plt.colorbar(im,ax=ax_Wavelengths,pad=0.12,label='Transmission')
         elif scale=='log':
