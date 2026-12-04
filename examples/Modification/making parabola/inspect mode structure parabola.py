@@ -17,13 +17,22 @@ from shot_model import (SNAP_model, make_grid, written_erv, fiber_tilt, required
                         LAMBDA_0, R_0, N_REF)
 from write_plan import make_plan
 
-FSR_target = 60e6       # Hz
-l = 8000                # mkm, parabola width
+# --- choose a case ---------------------------------------------------------
+# '60MHz'      : FSR 60 MHz, l = 8 mm on a 10 mm sample
+# '30MHz_wide' : FSR 30 MHz, l = 12 mm on a 14 mm sample (wide parabola keeps FSR within
+#                ±10 % at fiber tilt up to ±2 nm/10 mm; with l = 8 mm it fails, see report.md, 4.1)
+CASE = '60MHz'
+CASES = {'60MHz': dict(FSR_target=60e6, l=8000, L_sample=10000),
+         '30MHz_wide': dict(FSR_target=30e6, l=12000, L_sample=14000)}
+
+FSR_target = CASES[CASE]['FSR_target']  # Hz
+l = CASES[CASE]['l']                    # mkm, parabola width
+L_sample = CASES[CASE]['L_sample']      # mkm, sample (grid) length
 pedestal = 1.0          # nm
 tilt = 2.0              # nm per 10 mm, fiber's own linear ERV growth (zero at sample centre)
 stage_step = 0.1        # mkm, positioning step of the shot plan
 
-x = make_grid(L=10000, dx=5)   # mkm, 10 mm sample
+x = make_grid(L=L_sample, dx=5)   # mkm
 
 shots, ERV_target, info = make_plan(x, FSR_target, l, pedestal, kind='A', stage_step=stage_step)
 ERV_written = written_erv(x, shots)

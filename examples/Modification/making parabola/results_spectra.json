@@ -1454,6 +1454,302 @@
    "z_q0_mm": 0.2983461414863681
   }
  },
+ "wide_30MHz": {
+  "l8": {
+   "l_mm": 8.0,
+   "sample_mm": 10.0,
+   "depth_nm": 0.5951582037240332,
+   "n_shots": 827,
+   "time_h": 0.25269444444444444,
+   "tilt-2.0": {
+    "ok": false,
+    "confined": true,
+    "max_dev": 0.3821667468750001,
+    "mean_dev": 0.18627226166666677
+   },
+   "tilt-1.0": {
+    "ok": true,
+    "confined": true,
+    "max_dev": 0.0031383770833333102,
+    "mean_dev": 0.00018090322916664014
+   },
+   "tilt-0.5": {
+    "ok": true,
+    "confined": true,
+    "max_dev": 0.002935589583333287,
+    "mean_dev": -4.063229166662019e-05
+   },
+   "tilt+0.0": {
+    "ok": true,
+    "confined": true,
+    "max_dev": 0.002631704166666693,
+    "mean_dev": -0.00012688812500005753
+   },
+   "tilt+0.5": {
+    "ok": true,
+    "confined": true,
+    "max_dev": 0.002791864583333359,
+    "mean_dev": -0.0003432771875000462
+   },
+   "tilt+1.0": {
+    "ok": true,
+    "confined": true,
+    "max_dev": 0.003350986458333427,
+    "mean_dev": 0.00015558562499995432
+   },
+   "tilt+2.0": {
+    "ok": false,
+    "confined": true,
+    "max_dev": 0.39043996562499994,
+    "mean_dev": 0.1903767703125001
+   }
+  },
+  "l9": {
+   "l_mm": 9.0,
+   "sample_mm": 11.0,
+   "depth_nm": 0.7532471015882294,
+   "n_shots": 1007,
+   "time_h": 0.30769444444444444,
+   "tilt-2.0": {
+    "ok": false,
+    "confined": true,
+    "max_dev": 0.15106301458333338,
+    "mean_dev": 0.03972114291666662
+   },
+   "tilt-1.0": {
+    "ok": true,
+    "confined": true,
+    "max_dev": 0.003781871875000009,
+    "mean_dev": -1.729718749998721e-05
+   },
+   "tilt-0.5": {
+    "ok": true,
+    "confined": true,
+    "max_dev": 0.004077072916666591,
+    "mean_dev": 0.00014053864583329911
+   },
+   "tilt+0.0": {
+    "ok": true,
+    "confined": true,
+    "max_dev": 0.0028219718749999956,
+    "mean_dev": -0.00026364739583328856
+   },
+   "tilt+0.5": {
+    "ok": true,
+    "confined": true,
+    "max_dev": 0.003435868750000015,
+    "mean_dev": -0.00011009364583325354
+   },
+   "tilt+1.0": {
+    "ok": true,
+    "confined": true,
+    "max_dev": 0.0038011270833333555,
+    "mean_dev": -0.00013868760416668735
+   },
+   "tilt+2.0": {
+    "ok": false,
+    "confined": true,
+    "max_dev": 0.1568742385416666,
+    "mean_dev": 0.04136335437500005
+   }
+  },
+  "l10": {
+   "l_mm": 10.0,
+   "sample_mm": 12.0,
+   "depth_nm": 0.9299346933188017,
+   "n_shots": 1216,
+   "time_h": 0.3715555555555556,
+   "tilt-2.0": {
+    "ok": true,
+    "confined": true,
+    "max_dev": 0.0037787791666665793,
+    "mean_dev": 0.00045231562500003264
+   },
+   "tilt-1.0": {
+    "ok": true,
+    "confined": true,
+    "max_dev": 0.0034467000000000247,
+    "mean_dev": -0.00018238687499994022
+   },
+   "tilt-0.5": {
+    "ok": true,
+    "confined": true,
+    "max_dev": 0.0038386562499999055,
+    "mean_dev": 2.1807604166701466e-05
+   },
+   "tilt+0.0": {
+    "ok": true,
+    "confined": true,
+    "max_dev": 0.0013768010416665977,
+    "mean_dev": 1.6110208333364184e-05
+   },
+   "tilt+0.5": {
+    "ok": true,
+    "confined": true,
+    "max_dev": 0.0023610312499999786,
+    "mean_dev": -0.00020221593749991662
+   },
+   "tilt+1.0": {
+    "ok": true,
+    "confined": true,
+    "max_dev": 0.0031768854166667193,
+    "mean_dev": -1.5557291666690176e-05
+   },
+   "tilt+2.0": {
+    "ok": true,
+    "confined": true,
+    "max_dev": 0.0026698812499998947,
+    "mean_dev": 0.0004964943750001005
+   }
+  },
+  "l12": {
+   "l_mm": 12.0,
+   "sample_mm": 14.0,
+   "depth_nm": 1.3391059583790745,
+   "n_shots": 1734,
+   "time_h": 0.5298333333333334,
+   "tilt-2.0": {
+    "ok": true,
+    "confined": true,
+    "max_dev": 0.0029914510416666484,
+    "mean_dev": -9.066114583333729e-05
+   },
+   "tilt-1.0": {
+    "ok": true,
+    "confined": true,
+    "max_dev": 0.0028153802083333845,
+    "mean_dev": -3.179229166672126e-05
+   },
+   "tilt-0.5": {
+    "ok": true,
+    "confined": true,
+    "max_dev": 0.0030304645833333366,
+    "mean_dev": -0.0003675822916666682
+   },
+   "tilt+0.0": {
+    "ok": true,
+    "confined": true,
+    "max_dev": 0.0026359041666665917,
+    "mean_dev": -0.00011676333333332511
+   },
+   "tilt+0.5": {
+    "ok": true,
+    "confined": true,
+    "max_dev": 0.0027327750000000206,
+    "mean_dev": -0.00021631187499993043
+   },
+   "tilt+1.0": {
+    "ok": true,
+    "confined": true,
+    "max_dev": 0.00416600833333336,
+    "mean_dev": -4.888260416657797e-05
+   },
+   "tilt+2.0": {
+    "ok": true,
+    "confined": true,
+    "max_dev": 0.0038513989583333075,
+    "mean_dev": -0.00032624020833338374
+   }
+  },
+  "l14": {
+   "l_mm": 14.0,
+   "sample_mm": 16.0,
+   "depth_nm": 1.8226719989048512,
+   "n_shots": 2420,
+   "time_h": 0.7394444444444445,
+   "tilt-2.0": {
+    "ok": true,
+    "confined": true,
+    "max_dev": 0.004680978125000013,
+    "mean_dev": -0.00027824843750001715
+   },
+   "tilt-1.0": {
+    "ok": true,
+    "confined": true,
+    "max_dev": 0.003179026041666644,
+    "mean_dev": -0.00014031614583331908
+   },
+   "tilt-0.5": {
+    "ok": true,
+    "confined": true,
+    "max_dev": 0.0026929281249999937,
+    "mean_dev": -1.9982083333314193e-05
+   },
+   "tilt+0.0": {
+    "ok": true,
+    "confined": true,
+    "max_dev": 0.002341091666666628,
+    "mean_dev": -0.00016253624999995608
+   },
+   "tilt+0.5": {
+    "ok": true,
+    "confined": true,
+    "max_dev": 0.002335402083333271,
+    "mean_dev": -0.00014830624999995212
+   },
+   "tilt+1.0": {
+    "ok": true,
+    "confined": true,
+    "max_dev": 0.0020154833333333455,
+    "mean_dev": -0.00011677062499992896
+   },
+   "tilt+2.0": {
+    "ok": true,
+    "confined": true,
+    "max_dev": 0.003644296874999897,
+    "mean_dev": -0.00020029458333326033
+   }
+  },
+  "l16": {
+   "l_mm": 16.0,
+   "sample_mm": 18.0,
+   "depth_nm": 2.3806328148961327,
+   "n_shots": 3317,
+   "time_h": 1.0135277777777778,
+   "tilt-2.0": {
+    "ok": true,
+    "confined": true,
+    "max_dev": 0.002626079166666684,
+    "mean_dev": -0.00022552374999995628
+   },
+   "tilt-1.0": {
+    "ok": true,
+    "confined": true,
+    "max_dev": 0.00461674583333338,
+    "mean_dev": 0.00013593343749995768
+   },
+   "tilt-0.5": {
+    "ok": true,
+    "confined": true,
+    "max_dev": 0.004485553124999986,
+    "mean_dev": -0.0005701743749999544
+   },
+   "tilt+0.0": {
+    "ok": true,
+    "confined": true,
+    "max_dev": 0.005357963541666733,
+    "mean_dev": -0.00015225906250004861
+   },
+   "tilt+0.5": {
+    "ok": true,
+    "confined": true,
+    "max_dev": 0.0025609552083333265,
+    "mean_dev": -0.00039878541666671374
+   },
+   "tilt+1.0": {
+    "ok": true,
+    "confined": true,
+    "max_dev": 0.0017966927083332696,
+    "mean_dev": -0.0001917963541666623
+   },
+   "tilt+2.0": {
+    "ok": true,
+    "confined": true,
+    "max_dev": 0.0017675010416666748,
+    "mean_dev": -0.00010854979166663448
+   }
+  }
+ },
  "model_mismatch": {
   "30_plan-dose_real-additive": {
    "ok": true,

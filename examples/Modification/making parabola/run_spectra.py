@@ -160,6 +160,30 @@ fig.savefig(os.path.join(FIG, 'tilt_2nm_modes.png'), dpi=120)
 plt.close(fig)
 
 # -----------------------------------------------------------------------------
+# 3b) 30 MHz: wide parabola on a longer sample (sample = l + 2 mm)
+# -----------------------------------------------------------------------------
+wide = {}
+print('\n30 MHz, wide parabola (plan A, C = %.1f nm): max |FSR dev| over q<%d, %%' % (PEDESTAL, N_WORK))
+for l in [8000.0, 9000.0, 10000.0, 12000.0, 14000.0, 16000.0]:
+    L_s = max(10000.0, l + 2000.0)
+    xw = make_grid(L=L_s, dx=5.0)
+    shots, T, info = make_plan(xw, 30e6, l, PEDESTAL, **BASE_PLAN)
+    W = written_erv(xw, shots)
+    row = dict(l_mm=l / 1e3, sample_mm=L_s / 1e3, depth_nm=info['depth_nm'], n_shots=info['n_shots'],
+               time_h=info['time_h'])
+    txt = []
+    for a in TILTS:
+        f, V = solve_modes(xw, W + fiber_tilt(xw, a), 80)
+        an = analyse_modes(xw, f, V, region(l), N_WORK)
+        st = fsr_stats(an, 30e6)
+        row['tilt%+.1f' % a] = st
+        txt.append('   X  ' if not st['confined'] else '%5.1f%s' % (100 * st['max_dev'], ' ' if st['ok'] else '!'))
+    wide['l%d' % (l / 1e3)] = row
+    print('  l=%2d mm (sample %2d mm), depth %.2f nm, %4d shots:' % (l / 1e3, L_s / 1e3, info['depth_nm'], info['n_shots']),
+          ' '.join(txt))
+results['wide_30MHz'] = wide
+
+# -----------------------------------------------------------------------------
 # 4) model mismatch: plan for 'dose' model, reality 'additive' (and vice versa)
 # -----------------------------------------------------------------------------
 mm = {}
