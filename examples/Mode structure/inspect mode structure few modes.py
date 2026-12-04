@@ -13,8 +13,8 @@ N=1000
 lambda_0=1500
 R_0=100# mkm
 n=1.44
-delta_R_0=0
-delta_R_0=0.01
+# delta_R_0=0
+delta_R_0=0.01*(1+0.3)
 
 h_width=160 #mkm
 MaxRadVar=10 # nm

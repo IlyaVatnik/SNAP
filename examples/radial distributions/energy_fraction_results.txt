@@ -1,0 +1,9 @@
+Energy fractions of a WGM in a solid SiO2 cylinder
+R = 125.0 um, target wavelength = 1.50 um
+
+pol   p      m       wl, um       material            air
+---------------------------------------------------------
+TE    1    741      1.49916       99.6475%        0.3508%
+TE    5    700      1.50042       99.6444%        0.3540%
+TM    1    740      1.49974       99.8195%        0.1798%
+TM    5    700      1.49903       99.7833%        0.2159%

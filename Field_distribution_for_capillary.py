@@ -114,14 +114,14 @@ def E_capillary(R1, R2, n1, n_mat, n3, k_0, m, p, r, pol, dispersion = 'False', 
 
 if __name__ == "__main__":
 
-    R1 = 40
+    R1 = 62
     R2 = 65
-    n1 = 1
+    n1 = 1.33
     n2 = 1.444
     n3 = 1
-    m = 355,
+    m = 355
     
-    p = 1
+    p = 3
     pol = 'TE'
     
     wl, k_0 = resonance_capillary(R1, R2, n1, n2, n3, m, p, pol, dispersion = False, plot_eigen_eq=False)
