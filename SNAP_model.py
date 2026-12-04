@@ -81,6 +81,7 @@ class SNAP():
         self.ERV_params=None
         self.fig=None
         
+        self.only_bound_states=True # if False, Green function includes all eigenstates of the box (needed near and below lambda_0, e.g. for uniform fiber)
         self._update_derived_params()
         
     def _update_derived_params(self):
@@ -95,6 +96,12 @@ class SNAP():
         self.eigvecs=None
         self.need_to_update_transmission=True
         
+        
+    def set_only_bound_states(self,only_bound_states=True):
+        self.only_bound_states=only_bound_states
+        self.eigvals=None
+        self.eigvecs=None
+        self.need_to_update_transmission=True
         
     def set_fiber_params(self,res_width=None,R_0=None,n=None):
         if res_width is not None:
@@ -174,13 +181,14 @@ class SNAP():
         return self.taper_absS*np.exp(1j*self.taper_phaseS*np.pi)
         
         
-    def solve_Shrodinger(self, normalized_on_integral=False):
+    def solve_Shrodinger(self, normalized_on_integral=False, only_bound_states=True):
         
                 
         '''
         by default, modes are normilazed such that max(|Z|)=1
         If normalized_on_integral - normalization integral(Z**2 dx)=1, which is needed for the Green function
-        Returns eigvals (ascending, only bound states E<0) and eigvecs with shape (number_of_modes, N)
+        only_bound_states - keep only states with E<0 (wavelengths > lambda_0)
+        Returns eigvals (ascending) and eigvecs with shape (number_of_modes, N)
         '''
         Vmtx=np.diag(self.U)
         Hmtx=self.Tmtx+Vmtx
@@ -189,8 +197,9 @@ class SNAP():
         
         eigvecs=eigvecs.T
         
-        indexes=np.where(eigvals<0)
-        eigvals,eigvecs=eigvals[indexes],eigvecs[indexes]
+        if only_bound_states:
+            indexes=np.where(eigvals<0)
+            eigvals,eigvecs=eigvals[indexes],eigvecs[indexes]
         
         if normalized_on_integral:
             eigvecs=eigvecs/np.sqrt(self.dx)  #  integral (psi**2 dx) =1
@@ -204,7 +213,7 @@ class SNAP():
         cached eigvals and eigvecs normalized on integral (psi**2 dx)=1
         '''
         if self.eigvals is None:
-            self.eigvals,self.eigvecs=self.solve_Shrodinger(normalized_on_integral=True)
+            self.eigvals,self.eigvecs=self.solve_Shrodinger(normalized_on_integral=True,only_bound_states=self.only_bound_states)
         return self.eigvals,self.eigvecs
     
     
@@ -325,26 +334,32 @@ class SNAP():
         return bn.nansum(eigvecs[:,ind_1]*eigvecs.T/(E-eigvals+1j*self.res_width_norm),1) 
     
     
-    def derive_transmission_2_tapers(self,x_0,show_progress=False,**kwargs):
+    def derive_transmission_2_tapers(self,x_0,S12_0=0,show_progress=False,**kwargs):
         '''
-        derive transmission between two tapers with equal parameters. Following eq (3) from Crespo-Ballesteros M, Yang Y, Toropov N, Sumetsky M. Four-port SNAP microresonator device. Opt Lett 2019;44:3498. https://doi.org/10.1364/OL.44.003498.
-        z_0 is the position of the input taper
+        derive transmission amplitude from the input taper at x_0 to the output taper at x (scanned along self.x),
+        both tapers having equal parameters (C1=C2=C, D1=D2=D).
+        Two point perturbations D*delta(x-x_0)+D*delta(x-x1) are taken into account exactly (Dyson equation for 2x2 matrix):
+            S12 = S12_0 - i*C1*C2^* * G12/((1+D1*G11)*(1+D2*G22)-D1*D2*G12**2),
+        where G_ij is the Green function of the bare fiber (without tapers).
+        For uniform fiber this reduces to Eqs. (2),(3) from Yang Y, Sumetsky M. In situ observation of slow and tunnelling light 
+        at the cutoff wavelength of an optical fiber. Opt Lett 2020;45:762. https://doi.org/10.1364/OL.384514
+        S12_0 - nonresonant part of the transmission between tapers, ideally 0
+        Returns x, lambdas, |S12|**2
         '''
-        
         taper_D=self.D()
-        taper_S=self.S()
+        C1C2=self.taper_Csquared
         T=np.zeros((len(self.lambdas),len(self.x)))
         eigvals,eigvecs=self._get_eigen()
         ind_0=np.argmin(abs(self.x-x_0))
-        psi_0=eigvecs[:,ind_0]
-        psi=eigvecs.T  # shape (N, number_of_modes)
         for ii,wavelength in enumerate(self.lambdas):
             if ii%50==0 and show_progress: print('Deriving T for wl={}, {} of {}'.format(wavelength,ii,len(self.lambdas)))
-            E=-2*self.k0**2*(wavelength-self.lambda_0)/self.lambda_0
-            G=bn.nansum(psi_0*psi/(E-eigvals+1j*self.res_width_norm+(psi_0**2+psi**2)*taper_D),1)
-            ComplexTransmission=(taper_S-1j*self.taper_Csquared*G)  ## 
+            G22=self.GreenFunctionXX(eigvals,eigvecs,wavelength) # at output taper, for all x
+            G12=self.GreenFunctionForTwoTapers(eigvals,eigvecs,wavelength,x_0)
+            G11=G22[ind_0]
+            G_D=G12/((1+taper_D*G11)*(1+taper_D*G22)-taper_D**2*G12**2)
+            ComplexTransmission=S12_0-1j*C1C2*G_D
             T[ii,:]=abs(ComplexTransmission)**2 
-        self.need_to_update_transmission=False
+        self.need_to_update_transmission=True # self.transmission now holds S12, not S11
         self.transmission=T
         if np.amax(T)>1:
             print('Some error in the algorimth! Transmission became larger than 1')
