@@ -52,6 +52,21 @@ plt.ylabel('ERV, nm')
 plt.legend()
 plt.tight_layout()
 
+#%% number of shots vs coordinate
+bin_width = 50  # mkm (= shot FWHM)
+bins = np.arange(-l / 2 - bin_width, l / 2 + 2 * bin_width, bin_width)
+counts, edges = np.histogram(shots, bins=bins)
+fig = plt.figure(104)
+ax = fig.subplots()
+ax.bar(edges[:-1], counts, width=bin_width, align='edge', alpha=0.7)
+ax.set_xlabel(r'Position, $\mu$m')
+ax.set_ylabel('Shots per {:.0f} '.format(bin_width) + r'$\mu$m')
+ax.set_title('Shot plan: {} shots, min spacing {:.1f} '.format(info['n_shots'], info['min_spacing_um']) + r'$\mu$m')
+ax2 = ax.twinx()
+ax2.plot(np.sort(shots), np.arange(1, len(shots) + 1), 'k', lw=1)
+ax2.set_ylabel('Cumulative number of shots')
+plt.tight_layout()
+
 #%% modes and FSR
 model.find_modes()
 model.calculate_mode_lengths()
