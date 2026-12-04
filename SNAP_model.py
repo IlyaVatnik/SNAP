@@ -9,8 +9,8 @@ After papers
 1. Sumetsky, M. Theory of SNAP devices: basic equations and comparison with the experiment. Opt. Express 20, 22537 (2012).
 2. Vitullo, D. L. P., Zaki, S., Jones, D. E., Sumetsky, M. & Brodsky, M. Coupling between waveguides and microresonators: the local approach. Opt. Express 28, 25908 (2020).
 '''
-__version__='2.8'
-__date__='2026.06.16'
+__version__='2.9'
+__date__='2026.12.04'
 
 import numpy as np
 import bottleneck as bn
@@ -40,26 +40,21 @@ class SNAP():
     def __init__(self,x=None,ERV=None,Wavelengths=None,lambda_0=1550,taper_absS=0.9,taper_phaseS=0,taper_ReD=0.0002,taper_ImD_exc=1e-4,taper_Csquared=1e-2,
                  res_width=1e-4,R_0=62.5,refractive_index=1.45): # Note that x is in microns!
         
-        self.res_width=res_width    # nm, resonance linewidth corresponding to inner losses of resonator
+        self.res_width=res_width    # nm, HWHM of the resonance (Lorentzian 1/(E-E_n+i*Gamma)), inner losses of resonator
         self.R_0=R_0                  ## mkm, Fiber radius
         self.refractive_index=refractive_index                 ## Cladding refractive index
         
         self.lambda_0=lambda_0  # nm, resonance wavelength for the undisturbed cylinder
-        self.k0=2*np.pi*self.refractive_index/(self.lambda_0*1e-3) # in 1/mkm
-        self.res_width_norm=8*np.pi**2*self.refractive_index**2/(self.lambda_0*1e-3)**3*self.res_width*1e-3
         
+        # ERV convention: delta_lambda/lambda_0 = ERV/(R_0*n)
+        self.ERV=ERV # nm
+        self.x=x  # mkm, uniform grid is assumed
+        self.N=None
+        self.U=None
         if x is not None:
-            self.ERV=ERV # nm
-            self.x=x  # mkm
             self.N=len(x)
-            self.U=-2*self.k0**2*self.ERV*(1e-3)/self.R_0/self.refractive_index
             self.dx=x[1]-x[0]
             self.Tmtx=-1/self.dx**2*sparse.diags([-2*np.ones(self.N),np.ones(self.N)[1:],np.ones(self.N)[1:]],[0,-1,1]).toarray()
-        else:
-            self.ERV=None # nm
-            self.x=None # mkm
-            self.N=None
-            self.U=None
             
 
         
@@ -86,6 +81,20 @@ class SNAP():
         self.ERV_params=None
         self.fig=None
         
+        self._update_derived_params()
+        
+    def _update_derived_params(self):
+        '''
+        recalculate everything that depends on fiber parameters and drop cached modes
+        '''
+        self.k0=2*np.pi*self.refractive_index/(self.lambda_0*1e-3) # in 1/mkm
+        self.res_width_norm=8*np.pi**2*self.refractive_index**2/(self.lambda_0*1e-3)**3*self.res_width*1e-3
+        if self.ERV is not None:
+            self.U=-2*self.k0**2*np.asarray(self.ERV)*(1e-3)/self.R_0/self.refractive_index
+        self.eigvals=None
+        self.eigvecs=None
+        self.need_to_update_transmission=True
+        
         
     def set_fiber_params(self,res_width=None,R_0=None,n=None):
         if res_width is not None:
@@ -94,7 +103,7 @@ class SNAP():
             self.R_0=R_0                  ## Fiber radius, in um
         if n is not None:
             self.refractive_index=n                 ## Cladding refractive index
-        self.need_to_update_transmission=True
+        self._update_derived_params()
             
     def get_fiber_params(self,**a):
         return self.res_width,self.R_0,self.refractive_index
@@ -140,8 +149,7 @@ class SNAP():
         return self.taper_absS**2*taper_ImD/taper_ReS
     
     def critical_Csquared_1(self,x_0,number_of_level=0):
-        U=-2*self.k0**2*self.ERV*(1e-3)/self.R_0
-        _,eigvecs=self.solve_Shrodinger(U)
+        _,eigvecs=self._get_eigen()
         i=np.argmin(abs(self.x-x_0))
         num=np.imag(self.S()*self.complex_D_exc())+self.res_width_norm/eigvecs[number_of_level,i]**2
         
@@ -170,28 +178,34 @@ class SNAP():
         
                 
         '''
-        by default, modes are normilazed such that max(Z)=1
-        If normalized_on_integral - normalization over integral
-        
+        by default, modes are normilazed such that max(|Z|)=1
+        If normalized_on_integral - normalization integral(Z**2 dx)=1, which is needed for the Green function
+        Returns eigvals (ascending, only bound states E<0) and eigvecs with shape (number_of_modes, N)
         '''
         Vmtx=np.diag(self.U)
         Hmtx=self.Tmtx+Vmtx
         
-        (eigvals,eigvecs)=la.eigh(Hmtx,check_finite=False)
+        (eigvals,eigvecs)=la.eigh(Hmtx,check_finite=False) # columns have sum(v**2)=1
         
         eigvecs=eigvecs.T
         
         indexes=np.where(eigvals<0)
         eigvals,eigvecs=eigvals[indexes],eigvecs[indexes]
         
-        eigvecs=(eigvecs.T/(np.max(np.abs(eigvecs),axis=1))).T 
-                
-        # sorted_indexes=np.argsort(np.real(eigvals))
-        # eigvals,eigvecs=[eigvals[sorted_indexes],eigvecs.T[sorted_indexes]]
         if normalized_on_integral:
-            eigvecs=eigvecs/np.sqrt(self.dx)  # to get normalization for integral (psi**2 dx) =1
+            eigvecs=eigvecs/np.sqrt(self.dx)  #  integral (psi**2 dx) =1
+        else:
+            eigvecs=eigvecs/np.max(np.abs(eigvecs),axis=1)[:,None]
         
         return eigvals,eigvecs
+    
+    def _get_eigen(self):
+        '''
+        cached eigvals and eigvecs normalized on integral (psi**2 dx)=1
+        '''
+        if self.eigvals is None:
+            self.eigvals,self.eigvecs=self.solve_Shrodinger(normalized_on_integral=True)
+        return self.eigvals,self.eigvecs
     
     
 
@@ -221,13 +235,13 @@ class SNAP():
 
         '''
         
-        if not self.eigvals:
-            self.eigvals,self.eigvecs=self.solve_Shrodinger()
+        eigvals,eigvecs=self._get_eigen()
         
-        wavelengths=self.lambda_0-self.eigvals*self.lambda_0/(2*self.k0**2)
+        wavelengths=self.lambda_0-eigvals*self.lambda_0/(2*self.k0**2)
         indexes=np.where(wavelengths>self.lambda_0)
         self.mode_wavelengths=wavelengths[indexes]
-        self.mode_distribs=self.eigvecs[indexes]/np.max(self.eigvecs[indexes])
+        distribs=eigvecs[indexes]
+        self.mode_distribs=distribs/np.max(np.abs(distribs),axis=1)[:,None]
         self.mode_number=len(self.mode_wavelengths)
         if plot_at_spectrogram:
             for mode in self.mode_wavelengths:
@@ -258,7 +272,12 @@ class SNAP():
             number_of_modes=len(self.mode_wavelengths)
         freqs=LIGHT_SPEED*1e3/self.mode_wavelengths[:number_of_modes] # in GHz
         diff=np.diff(freqs)
-        FSR=(diff[pump_mode]+diff[pump_mode-1])/2
+        if pump_mode==0:
+            FSR=diff[0]
+        elif pump_mode>=len(diff):
+            FSR=diff[-1]
+        else:
+            FSR=(diff[pump_mode]+diff[pump_mode-1])/2
         linspace=np.arange(0,number_of_modes)-pump_mode
         mu_by_FSR=(linspace)*(np.ones(np.shape(freqs)).T*FSR).T
         Dint=freqs-mu_by_FSR-freqs[pump_mode]
@@ -266,6 +285,9 @@ class SNAP():
     
     
     def GreenFunctionXX(self,eigvals,eigvecs,wavelength):
+        '''
+        G(x,x) for all x. eigvecs must be normalized on integral (psi**2 dx)=1
+        '''
         E=-2*self.k0**2*(wavelength-self.lambda_0)/self.lambda_0
         return bn.nansum(eigvecs.T**2/(E-eigvals+1j*self.res_width_norm),1) 
     
@@ -276,7 +298,7 @@ class SNAP():
         ind_2=np.argmin(abs(self.x-x2))
         
         E=-2*self.k0**2*(wavelength-self.lambda_0)/self.lambda_0
-        return bn.nansum(eigvecs[:,ind_1]*eigvecs[:,ind_2]/(E-eigvals+1j*self.res_width_norm),1) 
+        return bn.nansum(eigvecs[:,ind_1]*eigvecs[:,ind_2]/(E-eigvals+1j*self.res_width_norm)) 
         
 
     
@@ -285,11 +307,10 @@ class SNAP():
         taper_D=self.D()
         taper_S=self.S()
         T=np.zeros((len(self.lambdas),len(self.x)))
-        if self.eigvals is None:
-            self.eigvals,self.eigvecs=self.solve_Shrodinger()
+        eigvals,eigvecs=self._get_eigen()
         for ii,wavelength in enumerate(self.lambdas):
             if ii%50==0 and show_progress: print('Deriving T for wl={}, {} of {}'.format(wavelength,ii,len(self.lambdas)))
-            G=self.GreenFunctionXX(self.eigvals,self.eigvecs,wavelength)
+            G=self.GreenFunctionXX(eigvals,eigvecs,wavelength)
             ComplexTransmission=(taper_S-1j*self.taper_Csquared*G/(1+taper_D*G))  ## 
             T[ii,:]=abs(ComplexTransmission)**2 
         self.need_to_update_transmission=False
@@ -301,7 +322,7 @@ class SNAP():
     def GreenFunctionForTwoTapers(self,eigvals,eigvecs,wavelength,x_0):
         ind_1=np.argmin(abs(self.x-x_0))
         E=-2*self.k0**2*(wavelength-self.lambda_0)/self.lambda_0
-        return bn.nansum(eigvecs[:,ind_1]*eigvecs/(E-eigvals+1j*self.res_width_norm),1) 
+        return bn.nansum(eigvecs[:,ind_1]*eigvecs.T/(E-eigvals+1j*self.res_width_norm),1) 
     
     
     def derive_transmission_2_tapers(self,x_0,show_progress=False,**kwargs):
@@ -313,13 +334,14 @@ class SNAP():
         taper_D=self.D()
         taper_S=self.S()
         T=np.zeros((len(self.lambdas),len(self.x)))
-        U=-2*self.k0**2*self.ERV*(1e-3)/self.R_0/self.refractive_index
-        eigvals,eigvecs=self.solve_Shrodinger(U)
+        eigvals,eigvecs=self._get_eigen()
         ind_0=np.argmin(abs(self.x-x_0))
+        psi_0=eigvecs[:,ind_0]
+        psi=eigvecs.T  # shape (N, number_of_modes)
         for ii,wavelength in enumerate(self.lambdas):
             if ii%50==0 and show_progress: print('Deriving T for wl={}, {} of {}'.format(wavelength,ii,len(self.lambdas)))
             E=-2*self.k0**2*(wavelength-self.lambda_0)/self.lambda_0
-            G=bn.nansum((eigvecs[:,ind_0])*(eigvecs)/(E-eigvals+1j*self.res_width_norm+(eigvecs[:,ind_0]**2+eigvecs**2)*taper_D),1)
+            G=bn.nansum(psi_0*psi/(E-eigvals+1j*self.res_width_norm+(psi_0**2+psi**2)*taper_D),1)
             ComplexTransmission=(taper_S-1j*self.taper_Csquared*G)  ## 
             T[ii,:]=abs(ComplexTransmission)**2 
         self.need_to_update_transmission=False
@@ -349,10 +371,9 @@ class SNAP():
     def _calculate_GreenFunction_squared_at_point(self,x0):
         index_x=np.argmin(abs(self.x-x0))
         G2=np.zeros(len(self.lambdas))
-        U=-2*self.k0**2*self.ERV*(1e-3)/self.R_0
-        eigvals,eigvecs=self.solve_Shrodinger(U)
+        eigvals,eigvecs=self._get_eigen()
         for ii,wavelength in enumerate(self.lambdas):
-            G2[ii]=abs(self.GreenFunctionXX(eigvals,eigvecs,wavelength)[index_x])**2
+            G2[ii]=abs(self.GreenFunction(eigvals,eigvecs,wavelength,self.x[index_x],self.x[index_x]))**2
    
         return G2
 ##################################  
