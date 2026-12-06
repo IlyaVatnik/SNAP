@@ -15,7 +15,7 @@ import matplotlib.pyplot as plt
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # helpers of this example
 from shot_model import (SNAP_model, make_grid, written_erv, fiber_tilt, required_depth, apply_writing_errors,
                         count_modes_in_tolerance, LAMBDA_0, R_0, N_REF, C_LIGHT)
-from write_plan import make_plan
+from write_plan import make_plan, save_plan_csv
 
 # =============================================================================
 # SETTINGS
@@ -39,6 +39,11 @@ stage_step = 0.1         # mkm, plan A: positions are rounded to this step (stag
 grid_step = 5.0          # mkm, plan B: spacing of the positions
 plan_model = 'dose'      # model used to COMPUTE the plan: 'dose' (saturation curve) or 'additive'
 shot_FWHM_plan = 50.0    # mkm, single-shot Gaussian FWHM assumed when computing the plan
+
+# --- export of the plan for writing --------------------------------------------
+save_plan = True         # write the plan to a csv file (ideal positions: no errors, no fiber tilt)
+z_origin_mm = 0.0        # mm, stage coordinate of the parabola centre (stage position = z_origin_mm + z)
+plan_folder = 'plans'    # subfolder next to this script
 
 # --- what really happens when writing ----------------------------------------
 real_model = 'dose'      # model of the real writing: 'dose' or 'additive'
@@ -72,6 +77,22 @@ spectrogram_scale = 'log'
 x = make_grid(L=L_sample, dx=dx)
 shots, ERV_target, info = make_plan(x, FSR_target, l, pedestal, kind=plan_kind, model=plan_model,
                                     d=grid_step, stage_step=stage_step, fwhm=shot_FWHM_plan)
+# The plan depends only on the target (FSR, l, pedestal, plan settings), NOT on the fiber tilt or errors:
+# tilt and errors below are used only to simulate what the written resonator will look like.
+if save_plan:
+    folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), plan_folder)
+    os.makedirs(folder, exist_ok=True)
+    fname = os.path.join(folder, 'plan_{:.0f}MHz_l{:.1f}mm_C{:.2f}nm_{}{}_{}passes.csv'.format(
+        FSR_target / 1e6, l / 1e3, pedestal, plan_kind,
+        '_step{:g}um'.format(stage_step) if plan_kind == 'A' else '_grid{:g}um'.format(grid_step), n_passes))
+    save_plan_csv(fname, shots, n_passes=n_passes, z_origin_mm=z_origin_mm, shot_period=shot_period,
+                  header_info=dict(FSR_target_MHz=FSR_target / 1e6, l_um=l, pedestal_nm=pedestal,
+                                   depth_nm=round(info['depth_nm'], 4), plan_kind=plan_kind,
+                                   stage_step_um=stage_step, grid_step_um=grid_step, plan_model=plan_model,
+                                   shot_FWHM_um=shot_FWHM_plan, n_shots=info['n_shots'],
+                                   shot_response='R_s=10.59 nm, N_0=38.9 (100 ms, 6.8 W)'))
+    print('plan saved to', fname)
+
 rng = np.random.default_rng(seed)
 z_real, weights, t_shots = apply_writing_errors(
     shots, amp_error=amp_error, pos_error=pos_error, drift=drift, drift_length=drift_length,

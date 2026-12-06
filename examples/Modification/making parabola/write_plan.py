@@ -11,7 +11,8 @@ Two plans:
   'B' - fixed grid with spacing d, integer number of shots per position (error diffusion).
 """
 import numpy as np
-from shot_model import (SHOT_FWHM, fwhm_to_sigma, dose_from_erv, target_erv, required_depth, FIRST_SHOT_ERV)
+from shot_model import (SHOT_FWHM, fwhm_to_sigma, dose_from_erv, target_erv, required_depth, FIRST_SHOT_ERV,
+                        writing_order)
 
 SHOT_PERIOD_S = 1.1  # s per shot (100 ms on + ~1 s cooling, as in several_shots_introduce_ERV.py); assumption
 
@@ -125,3 +126,34 @@ def make_plan(x, FSR_Hz, l, pedestal, kind='A', model='dose', d=20.0, stage_step
                 max_spacing_um=float(np.max(np.diff(positions))) if len(positions) > 1 else np.nan,
                 time_h=len(shots) * SHOT_PERIOD_S / 3600)
     return shots, T, info
+
+
+def save_plan_csv(fname, shots, n_passes=1, z_origin_mm=0.0, shot_period=SHOT_PERIOD_S, header_info=None):
+    """
+    Save the shot plan for writing: one row per shot, in the order of writing.
+
+    shots       - shot positions from make_plan (μm, relative to the parabola centre, sorted left to right);
+    n_passes    - number of interleaved passes (see shot_model.writing_order);
+    z_origin_mm - stage coordinate of the parabola centre, mm (stage position = z_origin_mm + z/1000);
+    header_info - dict of parameters written to the header as comments.
+    Columns: shot (order of writing, from 1), pass (from 1), stage_position_mm, z_um (relative to the centre),
+             time_s (nominal start time of the shot at shot_period per shot).
+    Every pass goes left to right; between passes the stage returns to the left beyond the first shot
+    and approaches from the same side (unidirectional positioning).
+    """
+    shots = np.asarray(shots, dtype=float)
+    pass_id, t_rank = writing_order(len(shots), n_passes)
+    order = np.argsort(t_rank)
+    z = shots[order]
+    rows = np.column_stack([np.arange(1, len(z) + 1), pass_id[order] + 1, z_origin_mm + z / 1000, z,
+                            np.arange(len(z)) * shot_period])
+    lines = ['# CO2 shot plan for a parabolic SNAP resonator (examples/Modification/making parabola)']
+    for k, v in (header_info or {}).items():
+        lines.append('# {} = {}'.format(k, v))
+    lines.append('# n_passes = {}, z_origin_mm = {}, shot_period_s = {}'.format(n_passes, z_origin_mm, shot_period))
+    lines.append('# every pass goes left to right; approach every position from the same (left) side')
+    lines.append('shot,pass,stage_position_mm,z_um,time_s')
+    with open(fname, 'w', encoding='utf-8') as fh:
+        fh.write('\n'.join(lines) + '\n')
+        np.savetxt(fh, rows, delimiter=',', fmt=['%d', '%d', '%.5f', '%.2f', '%.1f'])
+    return fname
