@@ -136,7 +136,8 @@ def writing_order(n_shots, n_passes=1):
 
 def apply_writing_errors(shots_z, amp_error=0.0, pos_error=0.0, drift=0.0, drift_length=1000.0,
                          power_drift=0.0, power_corr_time=600.0, power_sensitivity=5.0, shot_period=1.1,
-                         n_passes=1, pass_pos_error=0.0, pass_amp_error=0.0, rng=None):
+                         n_passes=1, pass_pos_error=0.0, pass_amp_error=0.0,
+                         stage_periodic_amp=0.0, stage_periodic_period=1000.0, stage_periodic_phase=None, rng=None):
     """
     Random writing errors. Shots are assumed sorted left to right (as returned by make_plan).
 
@@ -155,6 +156,9 @@ def apply_writing_errors(shots_z, amp_error=0.0, pos_error=0.0, drift=0.0, drift
     the stage goes back to the start between passes:
       pass_pos_error    - std of a rigid shift of each pass, μm (re-positioning of the sample);
       pass_amp_error    - relative std of the dose of each pass (e.g. transverse re-alignment in the beam).
+    Systematic stage error (lead screw), the same in every pass:
+      stage_periodic_amp, stage_periodic_period - real position = z + amp·sin(2πz/period + phase), μm;
+      stage_periodic_phase - phase, rad (None -> random).
     Returns (shot positions, per-shot weights, shot times in s) to be passed to written_erv.
     """
     rng = np.random.default_rng() if rng is None else rng
@@ -183,6 +187,9 @@ def apply_writing_errors(shots_z, amp_error=0.0, pos_error=0.0, drift=0.0, drift
         w *= np.clip(P[t_rank] ** power_sensitivity, 0, None)
     if pass_amp_error:
         w *= np.clip(1 + pass_amp_error * rng.standard_normal(n_passes), 0, None)[pass_id]
+    if stage_periodic_amp:
+        ph = rng.uniform(0, 2 * np.pi) if stage_periodic_phase is None else stage_periodic_phase
+        z = z + stage_periodic_amp * np.sin(2 * np.pi * z / stage_periodic_period + ph)
     if pass_pos_error:
         z = z + (pass_pos_error * rng.standard_normal(n_passes))[pass_id]
     if pos_error:

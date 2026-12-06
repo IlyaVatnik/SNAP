@@ -58,6 +58,10 @@ n_passes = 16            # the plan is written in n interleaved passes, each = w
 pass_pos_error = 5.0     # mkm, std of a rigid shift of each pass (re-positioning of the sample between passes)
 pass_amp_error = 0.0     # relative std of the dose of each pass (e.g. transverse re-alignment in the beam)
 
+# --- systematic stage error (lead screw), the same in every pass -----------------
+stage_periodic_amp = 0.0       # mkm, amplitude of the periodic position error (0 -> off)
+stage_periodic_period = 1000.0 # mkm, its period (lead screw pitch ~0.5-2 mm; full step ~pitch/200)
+
 # --- spectrogram ----------------------------------------------------------------
 res_width = 0.02e-3      # nm, HWHM of resonances (inner losses); must be < FSR in wavelength
 points_per_FSR = 5       # wavelength points per FSR
@@ -73,7 +77,7 @@ z_real, weights, t_shots = apply_writing_errors(
     shots, amp_error=amp_error, pos_error=pos_error, drift=drift, drift_length=drift_length,
     power_drift=power_drift, power_corr_time=power_corr_time, power_sensitivity=power_sensitivity,
     shot_period=shot_period, n_passes=n_passes, pass_pos_error=pass_pos_error, pass_amp_error=pass_amp_error,
-    rng=rng)
+    stage_periodic_amp=stage_periodic_amp, stage_periodic_period=stage_periodic_period, rng=rng)
 ERV_written = written_erv(x, z_real, weights, model=real_model, fwhm=shot_FWHM_real)
 ERV = ERV_written + fiber_tilt(x, tilt)
 
