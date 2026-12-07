@@ -43,6 +43,7 @@ shot_FWHM_plan = 50.0    # mkm, single-shot Gaussian FWHM assumed when computing
 # --- export of the plan for writing --------------------------------------------
 save_plan = True         # write the plan to a csv file (ideal positions: no errors, no fiber tilt)
 z_origin_mm = 0.0        # mm, stage coordinate of the parabola centre (stage position = z_origin_mm + z)
+approach_um = 100.0      # mkm, before every pass the stage moves this far LEFT of the first shot (row with fire=0)
 plan_folder = 'plans'    # subfolder next to this script
 
 # --- what really happens when writing ----------------------------------------
@@ -86,6 +87,7 @@ if save_plan:
         FSR_target / 1e6, l / 1e3, pedestal, plan_kind,
         '_step{:g}um'.format(stage_step) if plan_kind == 'A' else '_grid{:g}um'.format(grid_step), n_passes))
     save_plan_csv(fname, shots, n_passes=n_passes, z_origin_mm=z_origin_mm, shot_period=shot_period,
+                  approach_um=approach_um,
                   header_info=dict(FSR_target_MHz=FSR_target / 1e6, l_um=l, pedestal_nm=pedestal,
                                    depth_nm=round(info['depth_nm'], 4), plan_kind=plan_kind,
                                    stage_step_um=stage_step, grid_step_um=grid_step, plan_model=plan_model,

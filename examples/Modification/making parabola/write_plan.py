@@ -128,32 +128,49 @@ def make_plan(x, FSR_Hz, l, pedestal, kind='A', model='dose', d=20.0, stage_step
     return shots, T, info
 
 
-def save_plan_csv(fname, shots, n_passes=1, z_origin_mm=0.0, shot_period=SHOT_PERIOD_S, header_info=None):
+def save_plan_csv(fname, shots, n_passes=1, z_origin_mm=0.0, shot_period=SHOT_PERIOD_S, approach_um=100.0,
+                  header_info=None):
     """
-    Save the shot plan for writing: one row per shot, in the order of writing.
+    Save the shot plan for writing, ready for the stage program: one row per stage step, in the order of execution.
 
     shots       - shot positions from make_plan (μm, relative to the parabola centre, sorted left to right);
     n_passes    - number of interleaved passes (see shot_model.writing_order);
     z_origin_mm - stage coordinate of the parabola centre, mm (stage position = z_origin_mm + z/1000);
-    header_info - dict of parameters written to the header as comments.
-    Columns: shot (order of writing, from 1), pass (from 1), stage_position_mm, z_um (relative to the centre),
-             time_s (nominal start time of the shot at shot_period per shot).
-    Every pass goes left to right; between passes the stage returns to the left beyond the first shot
-    and approaches from the same side (unidirectional positioning).
+    approach_um - before every pass (including the first one) the stage moves to approach_um to the LEFT of the
+                  first shot of the pass without firing, so that every position is approached from the same side;
+    header_info - dict of parameters written to the header as comments ('#').
+    Columns:
+      step              - row number (order of execution), from 1;
+      fire              - 1: move to the position and fire one shot; 0: only move (approach), no shot;
+      pass              - pass number, from 1;
+      shot              - shot number, from 1 (0 for approach rows);
+      stage_position_mm - absolute stage coordinate, mm;
+      z_um              - position relative to the parabola centre, μm;
+      time_s            - nominal time of the step at shot_period per shot (approach rows: time of the next shot).
     """
     shots = np.asarray(shots, dtype=float)
     pass_id, t_rank = writing_order(len(shots), n_passes)
     order = np.argsort(t_rank)
     z = shots[order]
-    rows = np.column_stack([np.arange(1, len(z) + 1), pass_id[order] + 1, z_origin_mm + z / 1000, z,
-                            np.arange(len(z)) * shot_period])
+    p = pass_id[order] + 1
+    rows = []
+    n_shot = 0
+    for i in range(len(z)):
+        if i == 0 or p[i] != p[i - 1]:
+            za = z[i] - approach_um
+            rows.append((0, p[i], 0, z_origin_mm + za / 1000, za, n_shot * shot_period))
+        n_shot += 1
+        rows.append((1, p[i], n_shot, z_origin_mm + z[i] / 1000, z[i], (n_shot - 1) * shot_period))
+    rows = np.array(rows)
+    rows = np.column_stack([np.arange(1, len(rows) + 1), rows])
     lines = ['# CO2 shot plan for a parabolic SNAP resonator (examples/Modification/making parabola)']
     for k, v in (header_info or {}).items():
         lines.append('# {} = {}'.format(k, v))
-    lines.append('# n_passes = {}, z_origin_mm = {}, shot_period_s = {}'.format(n_passes, z_origin_mm, shot_period))
-    lines.append('# every pass goes left to right; approach every position from the same (left) side')
-    lines.append('shot,pass,stage_position_mm,z_um,time_s')
+    lines.append('# n_shots = {}, n_passes = {}, z_origin_mm = {}, shot_period_s = {}, approach_um = {}'.format(
+        len(z), n_passes, z_origin_mm, shot_period, approach_um))
+    lines.append('# fire=1: move and shoot; fire=0: approach move without shot (every pass goes left to right)')
+    lines.append('step,fire,pass,shot,stage_position_mm,z_um,time_s')
     with open(fname, 'w', encoding='utf-8') as fh:
         fh.write('\n'.join(lines) + '\n')
-        np.savetxt(fh, rows, delimiter=',', fmt=['%d', '%d', '%.5f', '%.2f', '%.1f'])
+        np.savetxt(fh, rows, delimiter=',', fmt=['%d', '%d', '%d', '%d', '%.5f', '%.2f', '%.1f'])
     return fname
