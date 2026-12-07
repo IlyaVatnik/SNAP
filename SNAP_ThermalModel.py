@@ -7,10 +7,18 @@ Created on Tue Apr 11 16:47:39 2023
 
 
 __date__='2026.12.07'
-__version__='1.8'
+__version__='1.9'
+# 1.9: set_SNAP_parameters takes refractive_index (default - from the material) and mode_depth;
+#      get_modes_at_T and get_modes_dynamics fixed; numba is optional
 
 import numpy as np
-from numba import njit
+try:
+    from numba import njit
+except ImportError: # numba is optional: it only speeds up my_tridiagonal_solver (not used by the main solver)
+    def njit(*args,**kwargs):
+        if len(args)==1 and callable(args[0]) and not kwargs:
+            return args[0]
+        return lambda f: f
 import importlib.util
 from scipy import sparse
 import scipy.linalg as la
@@ -288,12 +296,16 @@ class SNAP_ThermalModel():
 
 
   
-    def set_SNAP_parameters(self,x_ERV:np.array,ERV_0:np.array,intristic_losses,lambda_0):
+    def set_SNAP_parameters(self,x_ERV:np.array,ERV_0:np.array,intristic_losses,lambda_0,refractive_index=None,mode_depth=2e-3):
         '''
         x_ERV            - плотная сетка (по x) для определения ERV (эффективной вариации радиуса), в мм.
         ERV_0            - начальный профиль ERV (до нагрева), в нм.
         intristic_losses - собственные потери резонатора, в 1/с.
         lambda_0         - рабочая длина волны, в нм.
+        refractive_index - показатель преломления для расчёта мод и поля в моде.
+                           Если None, берётся refractive_index материала из media_params.
+        mode_depth       - эффективная радиальная глубина моды у поверхности, в мм
+                           (эффективная площадь сечения моды Seff=2*pi*r_out*mode_depth).
         '''
         self.x_ERV=x_ERV
         self.ERV_0=ERV_0
@@ -306,11 +318,13 @@ class SNAP_ThermalModel():
         self._T_offdiag=np.full(N-1,-1/dx**2)
         self.__dict__.pop('Tmtx',None)
 
-        self.refractive_index =1.44
+        if refractive_index is None:
+            refractive_index=self.medium.refractive_index
+        self.refractive_index=refractive_index
         self.k0=2*np.pi*self.refractive_index/(lambda_0*1e-6) # in 1/mm
         
-        depth=2e-3 # mm
-        self.Seff=depth*2*np.pi*self.r 
+        self.mode_depth=mode_depth # mm
+        self.Seff=mode_depth*2*np.pi*self.r 
         self.lambda_0=lambda_0
         
         
@@ -891,33 +905,45 @@ class SNAP_ThermalModel():
   
         
         
-    def get_ERV_at_T(self,T=0, mode_resolution_x=None):
-        if len(T)<1:
-            ERV=self.ERV_0
-        else:
-            ERV=self.ERV_0+np.interp(self.x_ERV,self.x,T-self.T_bound)*self.thermal_optical_coefficient*self.r*1e6
-        return ERV
+    def get_ERV_at_T(self,T=None, mode_resolution_x=None):
+        '''
+        ERV (nm) on x_ERV for the temperature distribution T on x (None - initial ERV_0).
+        mode_resolution_x is not used (kept for backward compatibility).
+        '''
+        if T is None or np.size(T)<1:
+            return self.ERV_0
+        return self.ERV_0+np.interp(self.x_ERV,self.x,np.asarray(T)-self.T_bound)*self.thermal_optical_coefficient*self.r*1e6
   
-    def get_modes_at_T(self,T=0, mode_resolution_x=None):
-        ERV=self.get_ERV_at_T(T, mode_resolution_x)
-        if mode_resolution_x!=None:
-            dense_x=np.arange(self.x_ERV[0],self.x_ERV[-1],mode_resolution_x)
-            ERV=np.interp(dense_x,self.x_ERV,ERV)
-            dx=dense_x[1]-dense_x[0]
-            N=np.size(dense_x)-1
-            Tmtx=-1/dx**2*sparse.diags([-2*np.ones(N+1),np.ones(N+1)[1:],np.ones(N+1)[1:]],[0,-1,1]).toarray()
+    def get_modes_at_T(self,T=None, mode_resolution_x=None):
+        '''
+        resonance wavelengths (nm) and mode distributions for the temperature distribution T on x
+        (None - initial ERV_0).
+        mode_resolution_x - step (mm) of a denser grid for the modes; None - the grid x_ERV is used.
+        Returns resonance_wavelengths, (x_modes, psi_distribs), psi_distribs normalized by maximum.
+        '''
+        ERV=self.get_ERV_at_T(T)
+        if mode_resolution_x is not None:
+            x_modes=np.arange(self.x_ERV[0],self.x_ERV[-1],mode_resolution_x)
+            ERV=np.interp(x_modes,self.x_ERV,ERV)
+            dx=x_modes[1]-x_modes[0]
+            N=np.size(x_modes)
+            Tmtx=np.diag(np.full(N,2/dx**2))+np.diag(np.full(N-1,-1/dx**2),1)+np.diag(np.full(N-1,-1/dx**2),-1)
         else:
+            x_modes=self.x_ERV
             Tmtx=None
         
         E,psi_distribs=self.solve_Shrodinger(ERV,Tmtx)
         resonance_wavelengths,_=self.get_detunings_from_energies(E)
 
-        return resonance_wavelengths,(dense_x,psi_distribs)
+        return resonance_wavelengths,(x_modes,psi_distribs)
         
-    def get_modes_dynamics(self):
+    def get_modes_dynamics(self, mode_resolution_x=None):
+        '''
+        resonance wavelengths (nm) at every time step of T_dynamics (after solve_full_system)
+        '''
         resonances=[]
-        for ii,T in enumerate(self.T_dynamics):
-            resonance_wavelengths=self.get_resonances_at_T(T)
+        for T in self.T_dynamics:
+            resonance_wavelengths,_=self.get_modes_at_T(T,mode_resolution_x)
             resonances.append(resonance_wavelengths)
         self.resonances_dynamics=resonances
         return resonances

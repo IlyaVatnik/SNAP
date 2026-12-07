@@ -4,33 +4,33 @@ import matplotlib.pyplot as plt
 
 N=3000
 lambda_0=1500
-R_0=62.5# mkm
+R_0=62.5e-3 # mm
 
-h_width=4000 #mkm
-
-
-MaxRadVar=1 # nm
-z_dr=np.linspace(-h_width*0.7, h_width*0.7,num=N)
-dr=np.zeros(len(z_dr))
-dr[np.abs(z_dr) <= h_width/2] = MaxRadVar
-length_of_steepness=200 
-mask1 = (z_dr > h_width/2) & (z_dr <= h_width/2 + length_of_steepness)
-dr[mask1] = np.linspace(MaxRadVar, 0, np.sum(mask1))
-mask2= (z_dr <- h_width/2) & (z_dr>= -h_width/2 - length_of_steepness)
-dr[mask2] = np.linspace(0, MaxRadVar, np.sum(mask2))
-cone=0.00001
-dr+=cone*(z_dr-np.min(z_dr))*1e-3
-dr+=np.random.random(len(z_dr))*MaxRadVar*0.05
+h_width=4 # mm
 
 
-wave_min,wave_max,res=lambda_0-0.01,lambda_0*(1+MaxRadVar*1e-3/R_0*1.1), 0.2e-4
+MaxERV=1 # nm
+z=np.linspace(-h_width*0.7, h_width*0.7,num=N) # mm
+ERV=np.zeros(len(z))
+ERV[np.abs(z) <= h_width/2] = MaxERV
+length_of_steepness=0.2 # mm
+mask1 = (z > h_width/2) & (z <= h_width/2 + length_of_steepness)
+ERV[mask1] = np.linspace(MaxERV, 0, np.sum(mask1))
+mask2= (z <- h_width/2) & (z>= -h_width/2 - length_of_steepness)
+ERV[mask2] = np.linspace(0, MaxERV, np.sum(mask2))
+cone=0.00001 # nm/mm
+ERV+=cone*(z-np.min(z))
+ERV+=np.random.random(len(z))*MaxERV*0.05
+
+
+wave_min,wave_max,res=lambda_0-0.01,lambda_0*(1+MaxERV*1e-6/R_0*1.1), 0.2e-4
 
 
 lambda_array=np.arange(wave_min,wave_max,res)
 
 
-model=SNAP_model.SNAP(z_dr,dr,lambda_array,lambda_0=lambda_0,res_width=1e-4,R_0=R_0)
-model.set_taper_params(absS=np.sqrt(0.8),phaseS=0.0,ReD=0.00,ImD_exc=0e-3,Csquared=0.00001)
+model=SNAP_model.SNAP(z,ERV,lambda_array,lambda_0=lambda_0,res_width=1e-4,R_0=R_0)
+model.set_taper_params(absS=np.sqrt(0.8),phaseS=0.0,ReD=0.00,ImD_exc=0e-3,Csquared=0.01) # 1/mm
 # fig=model.plot_spectrogram(plot_ERV=False,scale='log')
 model.find_modes()
 print(model.mode_number)
@@ -47,7 +47,7 @@ model.plot_spectrum(0,scale='log')
 #%%
 m_distrib=model.mode_distribs[1]
 plt.figure()
-plt.plot(z_dr,m_distrib**2)
+plt.plot(z,m_distrib**2)
 
 
 

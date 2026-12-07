@@ -34,18 +34,18 @@ rng = np.random.default_rng(3)
 N_SAMPLES = 30
 N_WORK = 10      # criterion: FSR_q, q = 0..9, within ±10 % (modes q = 0..10)
 PEDESTAL = 0.3
-CASES = {30: (30e6, 10000.0, 12000.0), 60: (60e6, 8000.0, 10000.0), 90: (90e6, 8000.0, 10000.0)}
-COMMON = dict(power_corr_time=mm.LASER_POWER_CORR_TIME, shot_period=1.1, pass_pos_error=5.0)
+CASES = {30: (30e6, 10.0, 12.0), 60: (60e6, 8.0, 10.0), 90: (90e6, 8.0, 10.0)}  # FSR, l (mm), sample (mm)
+COMMON = dict(power_corr_time=mm.LASER_POWER_CORR_TIME, shot_period=1.1, pass_pos_error=5e-3)  # mm
 PART1 = [dict(power_drift=mm.LASER_POWER_STD, power_sensitivity=35),
          dict(power_drift=mm.LASER_POWER_STD, power_sensitivity=25),
-         dict(power_drift=mm.LASER_POWER_STD, power_sensitivity=35, pos_error=0.5, pass_amp_error=0.02)]
+         dict(power_drift=mm.LASER_POWER_STD, power_sensitivity=35, pos_error=0.5e-3, pass_amp_error=0.02)]
 PASSES1 = [1, 2, 4, 8, 16, 32, 64]
 PART2 = [dict(power_drift=s, power_sensitivity=35) for s in [0.002, 0.001, 0.0005, 0.0002]]
 PASSES2 = [1, 4, 8, 16, 32, 64]
 
 plans = {}
 for k, (F, l, L) in CASES.items():
-    x = mm.make_grid(L=L, dx=5.0)
+    x = mm.make_grid(L=L, dx=0.005)
     shots, T, info = mm.make_plan(x, F, l, PEDESTAL)
     plans[k] = (x, shots, info)
 
@@ -53,7 +53,7 @@ for k, (F, l, L) in CASES.items():
 def label(sc):
     s = 'σP = %g %%, S = %g' % (100 * sc['power_drift'], sc['power_sensitivity'])
     if sc.get('pos_error'):
-        s += ', выстрел ±%g мкм' % sc['pos_error']
+        s += ', выстрел ±%g мкм' % (sc['pos_error'] * 1e3)
     if sc.get('pass_amp_error'):
         s += ', доза прохода ±%g %%' % (100 * sc['pass_amp_error'])
     return s
@@ -70,7 +70,7 @@ def run(scan, passes, part):
                 res = []
                 for _ in range(N_SAMPLES):
                     z, w, t = mm.apply_writing_errors(shots, n_passes=n, rng=rng, **COMMON, **sc)
-                    an = mm.analyse_modes(mm.make_SNAP(x, mm.written_erv(x, z, w)), (-l / 2 - 100, l / 2 + 100),
+                    an = mm.analyse_modes(mm.make_SNAP(x, mm.written_erv(x, z, w)), (-l / 2 - 0.1, l / 2 + 0.1),
                                           F, 0.10, N_WORK)
                     res.append((an['ok'], an['n_in_tolerance'], an['max_dev'] if an['confined'] else np.nan))
                 ok, Nok, dev = (np.array(v, dtype=float) for v in zip(*res))
@@ -90,7 +90,7 @@ out = run(PART1, PASSES1, 1) + run(PART2, PASSES2, 2)
 
 with open(os.path.join(HERE, 'results_passes.json'), 'w', encoding='utf-8') as fh:
     json.dump(dict(common=COMMON, pedestal=PEDESTAL, n_samples=N_SAMPLES, n_work=N_WORK,
-                   cases={k: dict(FSR_MHz=v[0] / 1e6, l_mm=v[1] / 1e3, sample_mm=v[2] / 1e3,
+                   cases={k: dict(FSR_MHz=v[0] / 1e6, l_mm=v[1], sample_mm=v[2],
                                   n_shots=plans[k][2]['n_shots'], time_h=plans[k][2]['time_h'])
                           for k, v in CASES.items()},
                    results=out), fh, ensure_ascii=False, indent=1)

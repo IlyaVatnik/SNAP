@@ -3,6 +3,11 @@
 Created on Sun Jul 11 02:45:03 2021
 
 @author: t-vatniki
+
+Fitting SNAP_model to the experimental spectrogram.
+Since SNAP_model v.3.0 all lengths are in mm: x, x_exp, x_0_ERV and the ERV width are in mm,
+taper parameters ReD, ImD_exc, C2 in 1/mm. ERV is in nm.
+If the experimental data (SNAP_experiment) has x in mkm, convert it first: SNAP_exp.x=SNAP_exp.x*1e-3
 """
 import numpy as np
 import matplotlib.pyplot as plt

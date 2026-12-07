@@ -12,21 +12,21 @@ from SNAP import SNAP_model
 
 
 #%% Fig 2 WRONG! 
-# C2_array=2*10.0**(-1*np.arange(1,6,1))
+# C2_array=2*10.0**(-1*np.arange(1,6,1))*1e3 # 1/mm
 
 # N=200
 # lambda_0=1500.0
 # wave_min,wave_max,res=lambda_0-0.001,lambda_0+0.001, 2e-5
 
-# x=np.linspace(-30,30,N)
+# x=np.linspace(-0.03,0.03,N) # mm
 # lambda_array=np.arange(wave_min,wave_max,res)
 
 # psi_function=np.zeros(len(x))
-# z_0=12
+# z_0=0.012 # mm
 # for ii,z in enumerate(x):
 #     psi_function[ii]=(2/np.pi)**(0.25)*z_0**(-0.5)*np.exp(-(z/z_0)**2)
 
-# SNAP=SNAP_model.SNAP(x,None,lambda_array,lambda_0=lambda_0,res_width=1e-4,R_0=38/2,n=1.5)
+# SNAP=SNAP_model.SNAP(x,None,lambda_array,lambda_0=lambda_0,res_width=1e-4,R_0=0.038/2,refractive_index=1.5)
 
     
 # SNAP.set_taper_params(absS=np.sqrt(0.99999),phaseS=-0.00,ReD=0.0,ImD_exc=0.0e-2,Csquared=0.00)
@@ -47,20 +47,20 @@ N=200
 lambda_0=1548.45
 wave_min,wave_max,res=lambda_0,1549.8, 3e-4
 lambda_array=np.arange(wave_min,wave_max,res)
-x=np.linspace(0,250,N)
+x=np.linspace(0,0.25,N) # mm
 ERV=np.zeros(len(x))
 ERV_0=11
-hi=10.9*2.5
-z_0=120
+hi=10.9*2.5e-3 # mm
+z_0=0.12 # mm
 epsilon=0.22
 
 for ii,z in enumerate(x):
     ERV[ii]=ERV_0*(np.exp(-(z-z_0)**2/hi**2)+epsilon/(1+((z-z_0)**2/hi**2)))
 
-SNAP=SNAP_model.SNAP(x,ERV,lambda_array,lambda_0=lambda_0,res_width=1e-4,R_0=19,refractive_index=1.45)
+SNAP=SNAP_model.SNAP(x,ERV,lambda_array,lambda_0=lambda_0,res_width=1e-4,R_0=0.019,refractive_index=1.45) # R_0 in mm
 S=0.879-0.084*1j
-C2=0.026
-D=0.022+0.02*1j
+C2=26 # 1/mm
+D=22+20*1j # 1/mm
 
 SNAP.set_taper_params(absS=np.abs(S),phaseS=np.angle(S)/np.pi,ReD=np.real(D),Csquared=C2)
 SNAP.set_taper_params(ImD_exc=-SNAP.min_imag_D()+np.imag(D))

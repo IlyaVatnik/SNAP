@@ -12,45 +12,45 @@ import pickle
 import time
 
 
-Z0_array=np.arange(0,200,2.5)
+Z0_array=np.arange(0,0.2,0.0025) # mm
 
 
-h_width=3000 #mkm
-MaxRadVar=0.0100 # mkm
-z_dr=np.linspace(-h_width*0.7, h_width*0.7,num=1000)
-dr=np.zeros(len(z_dr))
-dr[np.abs(z_dr) <= h_width/2] = MaxRadVar
-length_of_steepness=200 
-mask1 = (z_dr > h_width/2) & (z_dr <= h_width/2 + length_of_steepness)
-dr[mask1] = np.linspace(MaxRadVar, 0, np.sum(mask1))
-mask2= (z_dr <- h_width/2) & (z_dr>= -h_width/2 - length_of_steepness)
-dr[mask2] = np.linspace(0, MaxRadVar, np.sum(mask2))
-cone=0.001
-dr+=cone*(z_dr-np.min(z_dr))*1e-3
-dr+=np.random.random(len(z_dr))*0.0005
+h_width=3 # mm
+MaxERV=14.4 # nm (former radius variation 0.01 mkm times n=1.444)
+z_ERV=np.linspace(-h_width*0.7, h_width*0.7,num=1000) # mm
+ERV=np.zeros(len(z_ERV))
+ERV[np.abs(z_ERV) <= h_width/2] = MaxERV
+length_of_steepness=0.2 # mm
+mask1 = (z_ERV > h_width/2) & (z_ERV <= h_width/2 + length_of_steepness)
+ERV[mask1] = np.linspace(MaxERV, 0, np.sum(mask1))
+mask2= (z_ERV <- h_width/2) & (z_ERV>= -h_width/2 - length_of_steepness)
+ERV[mask2] = np.linspace(0, MaxERV, np.sum(mask2))
+cone=1.44 # nm/mm
+ERV+=cone*(z_ERV-np.min(z_ERV))
+ERV+=np.random.random(len(z_ERV))*0.72 # nm
 
 
 params = {
 # 'delta_0': 4e6, #total losses s^-1
 # 'delta_c': 2e6, # taper coupling, s^-1
 'Gamma': 3e6, # internal losses of the resonator, s^-1
-'Z_taper': 0, #   Taper position along z in microns
+'Z_taper': 0, #   Taper position along z, mm
 'q0': 0, # Pump axial mode number (counting from 0)
 'mu_max': 4, # maximum detuning that is taken into account
 'P_max': 1, # Desired power threshold
 'm_val': 354, # azimuthal number
-'CouplingWidth': 1, #  half-width of the taper in the constriction (half-width of the Gaussian function)
-'RadiusFiber':62.5, # Fiber radius 
-'z_dr': z_dr,  # grid for ERV in mkm. Note that internal interpolation will be applied!
-'dr': dr  ,         # ERV, in mkm
-'C2':25000*1e6, # mkm/s
-'ImD':25000*1e6 # mkm/s
+'CouplingWidth': 1e-3, #  half-width of the taper in the constriction (half-width of the Gaussian function), mm
+'RadiusFiber':62.5e-3, # Fiber radius, mm
+'z_ERV': z_ERV,  # grid for ERV in mm. Note that internal interpolation will be applied!
+'ERV': ERV,         # ERV, in nm
+'C2':25000*1e3, # mm/s
+'ImD':25000*1e3 # mm/s
 }
 
 file='results test.data'
 
 plt.figure()
-plt.plot(z_dr,dr)
+plt.plot(z_ERV,ERV)
 
 SNAP = SNAP_MI_threshold.SNAP_nonlinear_system(params,dim_space=2**12)
 SNAP.calculate_modes()

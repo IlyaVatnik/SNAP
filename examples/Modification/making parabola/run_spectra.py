@@ -24,24 +24,24 @@ except ImportError:
 FIG = os.path.join(HERE, 'figures')
 os.makedirs(FIG, exist_ok=True)
 
-LAMBDA_0, R_0, N_REF = 1550.0, 62.5, 1.444
+LAMBDA_0, R_0, N_REF = 1550.0, 62.5e-3, 1.444  # R_0 in mm
 FSRS = [30e6, 60e6, 90e6]
-L_BASE = 8000.0      # μm, parabola width (baseline)
+L_BASE = 8.0         # mm, parabola width (baseline)
 PEDESTAL = 0.3       # nm
 N_WORK = 10          # FSRs q=0..9 in the working range
 TOL = 0.10           # FSR tolerance
 TILTS = [-2, -1, -0.5, 0, 0.5, 1, 2]  # nm per 10 mm
 # (kind, kwargs); the first one is the baseline used for the tilt study
-PLAN_VARIANTS = [('A', dict(stage_step=0.1)), ('A', dict(stage_step=1.0)),
-                 ('B', dict(d=20.0)), ('B', dict(d=5.0))]
-BASE_PLAN = dict(kind='A', stage_step=0.1)
-x = mm.make_grid(dx=5.0)
+PLAN_VARIANTS = [('A', dict(stage_step=1e-4)), ('A', dict(stage_step=1e-3)),
+                 ('B', dict(d=0.020)), ('B', dict(d=0.005))]  # mm
+BASE_PLAN = dict(kind='A', stage_step=1e-4)
+x = mm.make_grid(dx=0.005)  # mm
 response = mm.default_response()
 results = {}
 
 
 def region(l):
-    return (-l / 2 - 100, l / 2 + 100)
+    return (-l / 2 - 0.1, l / 2 + 0.1)
 
 
 def analyse(x_, E, l, F):
@@ -51,7 +51,7 @@ def analyse(x_, E, l, F):
     st = dict(ok=an['ok'], confined=an['confined'],
               max_dev=an['max_dev'] if an['confined'] else None,
               mean_dev=float(np.mean(fsr) / (F / 1e6) - 1) if len(fsr) else None,
-              n_in_tolerance=an['n_in_tolerance'], z_q0_mm=float(an['centres'][0] / 1e3))
+              n_in_tolerance=an['n_in_tolerance'], z_q0_mm=float(an['centres'][0]))
     return snap, an, st
 
 
@@ -60,10 +60,10 @@ def analyse(x_, E, l, F):
 # -----------------------------------------------------------------------------
 tab = []
 for F in FSRS:
-    for l in [3000.0, 5000.0, 8000.0]:
+    for l in [3.0, 5.0, 8.0]:
         depth = mm.required_depth(F, l, N_REF, R_0)
         snap, an, st = analyse(x, mm.target_erv(x, depth, l, PEDESTAL), l, F)
-        tab.append(dict(FSR_MHz=F / 1e6, l_mm=l / 1e3, depth_nm=depth,
+        tab.append(dict(FSR_MHz=F / 1e6, l_mm=l, depth_nm=depth,
                         FSR_num_MHz=[float(v) for v in an['FSR_MHz'][:N_WORK]]))
 results['ideal'] = tab
 print('ideal parabola:')
@@ -84,8 +84,8 @@ for i, F in enumerate(FSRS):
         snap, an, st = analyse(x, W, L_BASE, F)
         info.update(st)
         info['FSR_q_MHz'] = [float(v) for v in an['FSR_MHz'][:30]]
-        info['profile_rms_err_nm'] = float(np.sqrt(np.mean((W - T)[np.abs(x) < L_BASE / 2 - 100] ** 2)))
-        name = kind + ('_step%g' % kw['stage_step'] if kind == 'A' else '_d%g' % kw['d'])
+        info['profile_rms_err_nm'] = float(np.sqrt(np.mean((W - T)[np.abs(x) < L_BASE / 2 - 0.1] ** 2)))
+        name = kind + ('_step%g' % (kw['stage_step'] * 1e3) if kind == 'A' else '_d%g' % (kw['d'] * 1e3))  # in um
         plans['%d_%s' % (F / 1e6, name)] = info
         print('plan %-10s %2.0f MHz: %d shots, %d positions, max %d/pos, %.2f h; FSR dev max %.2f%%; '
               'profile rms err %.3f nm' % (name, F / 1e6, info['n_shots'], info['n_positions'],
@@ -93,8 +93,8 @@ for i, F in enumerate(FSRS):
                                            info['profile_rms_err_nm']))
         if (kind, kw) == PLAN_VARIANTS[0]:
             ax = axs[i, 0]
-            ax.plot(x / 1e3, T, 'k--', label='цель')
-            ax.plot(x / 1e3, W, 'r', lw=1, label='записано (план A, шаг 0.1 мкм)')
+            ax.plot(x, T, 'k--', label='цель')
+            ax.plot(x, W, 'r', lw=1, label='записано (план A, шаг 0.1 мкм)')
             ax.set_title('FSR %d МГц: %d выстрелов, %d позиций' % (F / 1e6, info['n_shots'], info['n_positions']))
             ax.set_xlabel('z, мм'); ax.set_ylabel('Δr_eff, нм'); ax.legend(fontsize=8)
             ax = axs[i, 1]
@@ -111,15 +111,15 @@ results['plans'] = plans
 # 3) fiber tilt without compensation
 # -----------------------------------------------------------------------------
 tilt_res = {}
-for l in [5000.0, 8000.0]:
+for l in [5.0, 8.0]:
     for C in [0.3, 1.0]:
         for F in FSRS:
             shots, T, info = mm.make_plan(x, F, l, C, n=N_REF, R_0=R_0, **BASE_PLAN)
             W = mm.written_erv(x, shots)
             for a in TILTS:
                 snap, an, st = analyse(x, W + mm.fiber_tilt(x, a), l, F)
-                tilt_res['l%d_C%.1f_F%d_a%+.1f' % (l / 1e3, C, F / 1e6, a)] = dict(
-                    l_mm=l / 1e3, pedestal=C, FSR_MHz=F / 1e6, tilt=a, **st)
+                tilt_res['l%d_C%.1f_F%d_a%+.1f' % (l, C, F / 1e6, a)] = dict(
+                    l_mm=l, pedestal=C, FSR_MHz=F / 1e6, tilt=a, **st)
 results['tilt'] = tilt_res
 
 
@@ -127,12 +127,12 @@ def row_txt(st):
     return '   X  ' if not st['confined'] else '%5.1f%s' % (100 * st['max_dev'], ' ' if st['ok'] else '!')
 
 
-print('\ntilt (plan A, 0.1 um): max |FSR dev| over q<%d, %% ; X = modes not confined' % N_WORK)
-for l in [5000.0, 8000.0]:
+print('\ntilt (plan A, 0.1 um = 1e-4 mm): max |FSR dev| over q<%d, %% ; X = modes not confined' % N_WORK)
+for l in [5.0, 8.0]:
     for C in [0.3, 1.0]:
         for F in FSRS:
-            print('  l=%d C=%.1f %2d MHz:' % (l / 1e3, C, F / 1e6), ' '.join(
-                row_txt(tilt_res['l%d_C%.1f_F%d_a%+.1f' % (l / 1e3, C, F / 1e6, a)]) for a in TILTS))
+            print('  l=%d C=%.1f %2d MHz:' % (l, C, F / 1e6), ' '.join(
+                row_txt(tilt_res['l%d_C%.1f_F%d_a%+.1f' % (l, C, F / 1e6, a)]) for a in TILTS))
 
 # figure: l=8 mm, tilt 0 and +2 nm for each FSR
 fig, axs = plt.subplots(2, 3, figsize=(14, 7))
@@ -144,14 +144,14 @@ for j, F in enumerate(FSRS):
         E = W + mm.fiber_tilt(x, a)
         snap = mm.make_SNAP(x, E, lambda_0=LAMBDA_0, R_0=R_0, n=N_REF)
         snap.find_modes()
-        lev = (snap.mode_wavelengths - LAMBDA_0) / LAMBDA_0 * R_0 * N_REF * 1e3  # mode levels in ERV units, nm
+        lev = (snap.mode_wavelengths - LAMBDA_0) / LAMBDA_0 * R_0 * N_REF * 1e6  # mode levels in ERV units, nm
         ds = lev[0] - lev[1]
-        ax.plot(x / 1e3, E, 'k', lw=1.2)
+        ax.plot(x, E, 'k', lw=1.2)
         for q in range(10):
             P = snap.mode_distribs[q] ** 2
             m = P > 0.01
-            ax.plot(x[m] / 1e3, lev[q] + 0.9 * ds * P[m], lw=0.9)
-            ax.plot(x[m] / 1e3, lev[q] + 0 * x[m], color='0.6', lw=0.5)
+            ax.plot(x[m], lev[q] + 0.9 * ds * P[m], lw=0.9)
+            ax.plot(x[m], lev[q] + 0 * x[m], color='0.6', lw=0.5)
         ax.set_ylim(lev[9] - 4 * ds, E.max() + 3 * ds)
         ax.set_xlim(-4.5, 4.5)
         ax.set_title('FSR %d МГц, наклон %+g нм/10 мм' % (F / 1e6, a), fontsize=10)
@@ -166,22 +166,22 @@ plt.close(fig)
 # -----------------------------------------------------------------------------
 wide = {}
 print('\n30 MHz, wide parabola (plan A, C = %.1f nm): max |FSR dev| over q<%d, %%' % (PEDESTAL, N_WORK))
-for l in [8000.0, 9000.0, 10000.0, 12000.0, 14000.0, 16000.0]:
-    L_s = max(10000.0, l + 2000.0)
-    xw = mm.make_grid(L=L_s, dx=5.0)
+for l in [8.0, 9.0, 10.0, 12.0, 14.0, 16.0]:
+    L_s = max(10.0, l + 2.0)
+    xw = mm.make_grid(L=L_s, dx=0.005)
     shots, T, info = mm.make_plan(xw, 30e6, l, PEDESTAL, n=N_REF, R_0=R_0, **BASE_PLAN)
     W = mm.written_erv(xw, shots)
-    row = dict(l_mm=l / 1e3, sample_mm=L_s / 1e3, depth_nm=info['depth_nm'], n_shots=info['n_shots'],
+    row = dict(l_mm=l, sample_mm=L_s, depth_nm=info['depth_nm'], n_shots=info['n_shots'],
                time_h=info['time_h'])
     for a in TILTS:
         row['tilt%+.1f' % a] = analyse(xw, W + mm.fiber_tilt(xw, a), l, 30e6)[2]
-    wide['l%d' % (l / 1e3)] = row
+    wide['l%d' % l] = row
     print('  l=%2d mm (sample %2d mm), depth %.2f nm, %4d shots:' % (
-        l / 1e3, L_s / 1e3, info['depth_nm'], info['n_shots']), ' '.join(row_txt(row['tilt%+.1f' % a]) for a in TILTS))
+        l, L_s, info['depth_nm'], info['n_shots']), ' '.join(row_txt(row['tilt%+.1f' % a]) for a in TILTS))
 results['wide_30MHz'] = wide
 
-results['params'] = dict(response=repr(response), l_base_mm=L_BASE / 1e3, pedestal_nm=PEDESTAL, n_work=N_WORK,
-                         tol=TOL, dx_um=float(x[1] - x[0]))
+results['params'] = dict(response=repr(response), l_base_mm=L_BASE, pedestal_nm=PEDESTAL, n_work=N_WORK,
+                         tol=TOL, dx_mm=float(x[1] - x[0]))
 
 with open(os.path.join(HERE, 'results_spectra.json'), 'w', encoding='utf-8') as fh:
     json.dump(results, fh, ensure_ascii=False, indent=1)

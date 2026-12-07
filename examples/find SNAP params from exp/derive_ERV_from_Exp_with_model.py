@@ -17,11 +17,12 @@ FolderPath=''
 DataFile='Processed_spectrogram 1527_cropped_cropped.pkl'
 Initial=1
 lambda_0=1527.78
-x_center=507
+x_center=0.507 # mm
 max_iter=15
 
 SNAP_exp=SNAP_experiment.SNAP()
 SNAP_exp.load_data(FolderPath+DataFile)
+SNAP_exp.x=np.asarray(SNAP_exp.x)*1e-3 # experimental x is in mkm; SNAP_model works in mm
 SNAP_exp.plot_spectrogram()
 x_ERV,ERV_est,_=SNAP_exp.extract_ERV(0.3)
 width_est=(x_ERV[-1]-x_ERV[0])/7
@@ -31,7 +32,7 @@ if Initial:
 # ###################
     N=200
     x_num=np.linspace(min(SNAP_exp.x),max(SNAP_exp.x),N)
-    (absS,phaseS,ReD,ImD_exc,C2)=(0.78,-0.5,+2e-3,4e-4,5e-4)
+    (absS,phaseS,ReD,ImD_exc,C2)=(0.78,-0.5,2,0.4,0.5) # ReD,ImD_exc,C2 in 1/mm
     taper_params=(absS,phaseS,ReD,ImD_exc,C2)
     
     ERV_params=[width_est,ERV_max_est,0]

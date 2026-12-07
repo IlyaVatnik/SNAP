@@ -11,40 +11,38 @@ import matplotlib.pyplot as plt
 
 N=1000
 lambda_0=1500
-R_0=100# mkm
+R_0=0.1 # mm
 n=1.44
 # delta_R_0=0
-delta_R_0=0.01*(1+0.3)
+delta_R_0=1e-5*(1+0.3) # mm
 
-h_width=160 #mkm
-MaxRadVar=10 # nm
+h_width=0.16 # mm
+MaxERV=10 # nm
 
 
 
-MaxRadVar+=delta_R_0*1e3*R_0/(R_0+MaxRadVar*1e-3)
+MaxERV+=delta_R_0*1e6*R_0/(R_0+MaxERV*1e-6)
 R_0+=delta_R_0
-FSR_azimuthal=3e8/2/np.pi/R_0/n/1e3 # GHz
+FSR_azimuthal=3e8/2/np.pi/R_0/n/1e6 # GHz
 
 
 alpha=0.25
-z_dr=np.linspace(-h_width*1.7, h_width*1.7,num=N)
-# dr=np.zeros(len(z_dr))
+z=np.linspace(-h_width*1.7, h_width*1.7,num=N) # mm
+# ERV=np.zeros(len(z))
 
-# dr[np.abs(z_dr) <= h_width/2] = MaxRadVar*(1-(z_dr[np.abs(z_dr) <= h_width/2]/h_width)**2)
-dr = MaxRadVar*(1-(z_dr/h_width)**2+alpha*(z_dr/h_width)**4)
-indexes=np.argsort(abs(dr))[:2]
-dr[:indexes[1]]=0
-dr[indexes[0]:]=0
+# ERV[np.abs(z) <= h_width/2] = MaxERV*(1-(z[np.abs(z) <= h_width/2]/h_width)**2)
+ERV = MaxERV*(1-(z/h_width)**2+alpha*(z/h_width)**4) # nm
+ERV[np.abs(z)>h_width*np.sqrt(2)]=0 # outside the (double) zeros of the polynomial at alpha=0.25
 
 
-wave_min,wave_max,res=lambda_0-0.01,lambda_0*(1+MaxRadVar*1e-3/R_0*1.1), 0.4e-4
+wave_min,wave_max,res=lambda_0-0.01,lambda_0*(1+MaxERV*1e-6/R_0*1.1), 0.4e-4
 
 
 lambda_array=np.arange(wave_min,wave_max,res)
 
 
-model=SNAP_model.SNAP(z_dr,dr,lambda_array,lambda_0=lambda_0,res_width=1e-4,R_0=R_0)
-model.set_taper_params(absS=np.sqrt(0.8),phaseS=0.0,ReD=0.00,ImD_exc=0e-3,Csquared=0.00001)
+model=SNAP_model.SNAP(z,ERV,lambda_array,lambda_0=lambda_0,res_width=1e-4,R_0=R_0)
+model.set_taper_params(absS=np.sqrt(0.8),phaseS=0.0,ReD=0.00,ImD_exc=0e-3,Csquared=0.01) # 1/mm
 # fig=model.plot_spectrogram(plot_ERV=True,scale='log')
 model.find_modes()
 print(model.mode_number)
@@ -63,7 +61,7 @@ print(f'R_0={R_0}, FSR_axial={FSR_axial:.4f} GHz,FSR_azimuthal = {FSR_azimuthal:
 #%%
 m_distrib=model.mode_distribs[1]
 plt.figure()
-plt.plot(z_dr,m_distrib**2)
+plt.plot(z,m_distrib**2)
 
 
 

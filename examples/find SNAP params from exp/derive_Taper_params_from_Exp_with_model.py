@@ -17,19 +17,20 @@ Initial=1
 
 SNAP_exp=SNAP_experiment.SNAP()
 SNAP_exp.load_data(FolderPath+DataFile)
+SNAP_exp.x=np.asarray(SNAP_exp.x)*1e-3 # experimental x is in mkm; SNAP_model works in mm
 fig_exp=SNAP_exp.plot_spectrogram()
-x_center=7310
+x_center=7.310 # mm
 
-taper_params_bounds=((0,1),(0,1),(-4e-4,5e-4),(0,1e-2),(0,1e-2))
+taper_params_bounds=((0,1),(0,1),(-0.4,0.5),(0,10),(0,10)) # ReD,ImD_exc,C2 in 1/mm
 
 ###################
 if Initial:
     N=100
     x_num=np.linspace(min(SNAP_exp.x),max(SNAP_exp.x),N)
-    (absS,phaseS,ReD,ImD_exc,C2)=(0.6,0.8,+1e-5,4e-4,1e-3)
+    (absS,phaseS,ReD,ImD_exc,C2)=(0.6,0.8,1e-2,0.4,1) # ReD,ImD_exc,C2 in 1/mm
     taper_params=(absS,phaseS,ReD,ImD_exc,C2)
-    ERV_params=[47.95053748900153, 1.3738551351301718, -0.0004922718355842343]
-    # ERV_params=[5.70936663e+01,  5.89798060e+00, -1.14857411e-04]
+    ERV_params=[0.04795053748900153, 1.3738551351301718, -0.0004922718355842343] # width (mm), height (nm), background (nm)
+    # ERV_params=[5.70936663e-02,  5.89798060e+00, -1.14857411e-04]
     ERV=SNAP_experiment.ERV_gauss(x_num,x_center,ERV_params)
     lambda_0=1550.775
     

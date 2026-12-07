@@ -6,8 +6,11 @@ Created on Tue Jun 17 12:31:27 2025
 правки - Илья
 """
 
-__date__='2026.04.30'
-__version__='2.1'
+__date__='2026.12.07'
+__version__='3.0'
+# 3.0: input in mm and ERV (nm): z_ERV, Z_taper, CouplingWidth, RadiusFiber in mm; C2, ImD in mm/s;
+#      ERV in nm (convention delta_lambda/lambda = ERV/(n*R_0)) instead of the radius variation dr in mkm.
+#      Internally the calculation is done in mkm as before.
 
 # -*- coding: utf-8 -*-
 import numpy as np
@@ -20,7 +23,6 @@ import matplotlib.pyplot as plt
 from scipy.interpolate import interp1d
 from scipy.sparse import diags
 from scipy.sparse.linalg import eigsh
-from numba import njit
 
 from contextlib import contextmanager
 
@@ -47,35 +49,35 @@ class SNAP_nonlinear_system:
 
         
         Parameters:
-        params (dict): Dictionary containing all system parameters:
-            
-            delta (float): intrinstic losses s^-1 (measured in experiment)
-            delta_c (float): taper losses, s^-1
-            Gamma (float): internal losses of the resonator, s^-1
+        params (dict): Dictionary containing all system parameters. ALL LENGTHS IN MM:
+            delta_0 (float): intrinsic losses, s^-1 (measured in experiment)
+            delta_c (float): taper coupling losses, s^-1
+            Gamma (float): internal losses of the resonator, s^-1 (if absent, equal to delta_0)
+              or, instead of delta_0 and delta_c:
+            C2, ImD (float): taper parameters, mm/s
+            Z_taper (float): taper position along z, mm
+            CouplingWidth (float): half-width of the taper in the constriction (sigma of the Gaussian), mm
+            q0 (int): pump axial mode number (counting from 0); modes are numbered by increasing frequency
+                      (decreasing wavelength) of the axial spectrum, see calculate_modes
+            mu_max (int): maximum sideband number taken into account
+            P_max (float): maximum pump power for the threshold search, W
             m_val (int): azimuthal number
-            CouplingWidth (float): half-width of the taper in the constriction (half-width of the Gaussian function)
-       
-            Z_taper (float): Taper position along z in microns
-            q0 (int): Pump axial mode number (counting from 0), нумерация мод по увеличению длины волны, т.е. мода 0 -  с наименьшей длиной волны! 
-            
-            при этом нумерация mode_distribs[:-q0], т.е. обратная!!!
-            
-            P_in (float): Desired power threshold
-            m_val (int): 
-            CouplingWidth (float): 
-            z_dr (array): Original z-points for dr
-            dr (array): Radius variation values at z_dr points, if ERV is needed - multiply by refractive index!
-            
-            z_dr will be than interpolated on dim_space point grid
+            RadiusFiber (float): fiber radius, mm
+            z_ERV (array): z-points of the ERV profile, mm
+            ERV (array): effective radius variation at z_ERV, nm
+                         (convention delta_lambda/lambda = ERV/(n*R_0), as in SNAP_model)
+        dim_space: number of points of the uniform grid on which ERV is interpolated
         """
         # Extract parameters
+        if 'z_dr' in params or 'dr' in params:
+            raise KeyError("'z_dr' and 'dr' (mkm) are replaced by 'z_ERV' (mm) and 'ERV' (nm), see the docstring")
         try:
-            self.C2=params['C2']
-            self.ImD=params['ImD']
+            self._C2_um=params['C2']*1e3 # mm/s -> mkm/s
+            self._ImD_um=params['ImD']*1e3
             self.Gamma = params['Gamma']
         except KeyError:
-            self.C2=None
-            self.ImD=None
+            self._C2_um=None
+            self._ImD_um=None
             pass
         
         
@@ -95,16 +97,17 @@ class SNAP_nonlinear_system:
 
 
         
-        self.Z_taper = params['Z_taper']
+        self.Z_taper = params['Z_taper'] # mm
         self.q0 = params['q0']
         self.mu_max = params['mu_max']
         self.P_max = params['P_max']
         self.m_val = params['m_val']
-        self.CouplingWidth = params['CouplingWidth']
+        self.CouplingWidth = params['CouplingWidth'] # mm
 
-        z_dr = params['z_dr']
-        dr_original = params['dr']
-        self.RadiusFiber = params['RadiusFiber']
+        z_ERV = np.asarray(params['z_ERV'],dtype=float) # mm
+        ERV_original = np.asarray(params['ERV'],dtype=float) # nm
+        self.RadiusFiber = params['RadiusFiber'] # mm
+        self._R_um = self.RadiusFiber*1e3
         # System constants
         
         self.t0 = 2.338107
@@ -122,14 +125,16 @@ class SNAP_nonlinear_system:
         # Interpolate dr to uniform grid
         
         self.dim_space = dim_space
-        zleft = np.min(z_dr)
-        zright = np.max(z_dr)
-        self.SpaceStep = (zright - zleft) / (self.dim_space - 1)
-        self.z = np.linspace(zleft, zright, self.dim_space)
+        zleft = np.min(z_ERV)
+        zright = np.max(z_ERV)
+        self.z = np.linspace(zleft, zright, self.dim_space) # mm
+        self.SpaceStep = (zright - zleft) / (self.dim_space - 1) # mm
+        self._z_um = self.z*1e3
+        self._h_um = self.SpaceStep*1e3
 
-        interp_func = interp1d(z_dr, dr_original, kind='linear', 
+        interp_func = interp1d(z_ERV, ERV_original, kind='linear', 
                               fill_value=0.0, bounds_error=False)
-        self.ERV = interp_func(self.z)
+        self.ERV = interp_func(self.z) # nm
         
         
         self.omega = self.Azimuthal_Material_and_geom_DispersionApproximation(np.array([self.m_val]), 1, 1)
@@ -138,15 +143,64 @@ class SNAP_nonlinear_system:
         self.beta = self.omega * self.n / c
         
         self.coef_disp_mat = (1 + self.dn_omega(self.omega) * self.omega / self.n)
+        # radius variation (mkm) used in the potential V=-2 beta^2 dr/R: dr=ERV/n
+        self._dr_um = self.ERV*1e-3/np.atleast_1d(self.n)[0]
         
-        self.I_vec = quad(self.Airy2(1), 0, self.RadiusFiber)[0] * 2 * np.pi / self.NormAiry(1)**2
-        self.I_matrix = 2 * np.pi * quad(self.Airy4(1, 1, 1, 1), 0, self.RadiusFiber)[0] / self.NormAiry(1)**4
+        self.I_vec = quad(self.Airy2(1), 0, self._R_um)[0] * 2 * np.pi / self.NormAiry(1)**2
+        self.I_matrix = 2 * np.pi * quad(self.Airy4(1, 1, 1, 1), 0, self._R_um)[0] / self.NormAiry(1)**4
      
         
         
+    # public parameters in mm (the calculation inside is done in mkm)
+    @property
+    def Z_taper(self):
+        '''taper position, mm'''
+        return self._Z_taper_um*1e-3
+
+    @Z_taper.setter
+    def Z_taper(self,value):
+        self._Z_taper_um=value*1e3
+
+    @property
+    def CouplingWidth(self):
+        '''half-width of the taper coupling function, mm'''
+        return self._w_um*1e-3
+
+    @CouplingWidth.setter
+    def CouplingWidth(self,value):
+        self._w_um=value*1e3
+
+    @property
+    def C2(self):
+        '''taper parameter C2, mm/s'''
+        return None if self._C2_um is None else self._C2_um*1e-3
+
+    @C2.setter
+    def C2(self,value):
+        self._C2_um=None if value is None else value*1e3
+
+    @property
+    def ImD(self):
+        '''taper parameter ImD, mm/s'''
+        return None if self._ImD_um is None else self._ImD_um*1e-3
+
+    @ImD.setter
+    def ImD(self,value):
+        self._ImD_um=None if value is None else value*1e3
+
+    @property
+    def L_eff_q0(self):
+        '''effective length of the pump mode (max|Z|=1), mm'''
+        return self._L_eff_q0_um*1e-3
+
+    @property
+    def V_eff_q0(self):
+        '''effective volume of the pump mode, mm^3'''
+        return self._V_eff_q0_um*1e-9
+
     def Airy2(self, i):
         def func(x):
-            arg = -(2 * self.beta[i-1]**2 / self.RadiusFiber)**(1/3) * (x - self.RadiusFiber) - self.t0
+            arg = -(2 * self.beta[i-1]**2 / self._R_um)**(1/3) * (x - self._R_um) - self.t0
             airy_val = airy(arg)[0]
             return x * airy_val**2
         return func
@@ -154,7 +208,7 @@ class SNAP_nonlinear_system:
     def Airy4(self, m1, m2, m3, m4):
         def func(x):
             args = [
-                -(2 * self.beta[i-1]**2 / self.RadiusFiber)**(1/3) * (x - self.RadiusFiber) - self.t0
+                -(2 * self.beta[i-1]**2 / self._R_um)**(1/3) * (x - self._R_um) - self.t0
                 for i in [m1, m2, m3, m4]
             ]
             airy_vals = [airy(arg)[0] for arg in args]
@@ -174,8 +228,8 @@ class SNAP_nonlinear_system:
             else:
                 beta = 2 * np.pi * self.n * ResOmega[i] / c
             
-            VCons = -2 * beta**2 / self.RadiusFiber * self.ERV
-            Function_spectrum, E_spectrum = self.Potential_static_spectrum_omega_power(VCons, self.dim_space, self.SpaceStep, 0)
+            VCons = -2 * beta**2 / self._R_um * self._dr_um
+            Function_spectrum, E_spectrum = self.Potential_static_spectrum_omega_power(VCons, self.dim_space, self._h_um, 0)
             
             part_omega_spectrum = 1 / self.coef_disp_mat[i] * ResOmega[i] / (2 * beta**2) * E_spectrum
             
@@ -240,7 +294,7 @@ class SNAP_nonlinear_system:
                  a * (479 * a**3 - 40)/504000 * (m_val/2)**(-5/3) - 
                  a**2 * (20231 * a**3 + 55100)/129360000 * (m_val/2)**(-7/3))
             
-            lhs = 2 * np.pi * np.sqrt(n_q) * self.RadiusFiber / x_val
+            lhs = 2 * np.pi * np.sqrt(n_q) * self._R_um / x_val
             rhs = (T - np.sqrt(n_q) * P_val / np.sqrt(n_q - 1) + 
                   a * (3 - 2 * P_val**2) * P_val * n_q**(3/2) * (m_val/2)**(-2/3) / 
                   (6 * (n_q - 1)**(3/2)) - 
@@ -283,8 +337,8 @@ class SNAP_nonlinear_system:
         return np.sqrt(n_q)
 
     def NormAiry(self, i):
-        x = np.linspace(0, self.RadiusFiber, 1000)
-        arg = -(2 * self.beta[i-1]**2 / self.RadiusFiber)**(1/3) * (x - self.RadiusFiber) - self.t0
+        x = np.linspace(0, self._R_um, 1000)
+        arg = -(2 * self.beta[i-1]**2 / self._R_um)**(1/3) * (x - self._R_um) - self.t0
         func = airy(arg)[0]
         return np.max(func)
   
@@ -311,8 +365,8 @@ class SNAP_nonlinear_system:
         if self.mode_distribs is None:
             self.calculate_modes()
         plt.figure()
-        plt.plot(self.z, self.ERV*1e3,color='black')
-        plt.xlabel('Position, mkm')
+        plt.plot(self.z, self.ERV,color='black')
+        plt.xlabel('Position, mm')
         plt.ylabel('ERV, nm')
         plt.twinx(plt.gca())
         # plt.plot(x_ERV,psi_distribs[5]**2)
@@ -331,22 +385,22 @@ class SNAP_nonlinear_system:
         # self.pump_mode_distrib = pump_mode_distrib/np.max(abs(pump_mode_distrib))
         
         # Calculate effective length and volume
-        self.L_eff_q0 = (np.abs( self.pump_mode_distrib[0])**2 / 2 + 
+        self._L_eff_q0_um = (np.abs( self.pump_mode_distrib[0])**2 / 2 + 
                    np.abs( self.pump_mode_distrib[-1])**2 / 2 + 
-                   np.sum(np.abs( self.pump_mode_distrib[1:-1])**2)) * self.SpaceStep
-        self.V_eff_q0 = self.I_vec * self.L_eff_q0
+                   np.sum(np.abs( self.pump_mode_distrib[1:-1])**2)) * self._h_um
+        self._V_eff_q0_um = self.I_vec * self._L_eff_q0_um
         
-        f = (np.exp(-((self.z - self.Z_taper) / self.CouplingWidth)**2 / 2) / 
-             np.sqrt(2 * np.pi) / self.CouplingWidth)/ self.SpaceStep
+        f = (np.exp(-((self._z_um - self._Z_taper_um) / self._w_um)**2 / 2) / 
+             np.sqrt(2 * np.pi) / self._w_um)/ self._h_um
         
         # calculate coupling and q-factor parameters
-        if self.C2==None:
-            self.C2 = self.delta_c *  self.L_eff_q0 / np.sum( self.pump_mode_distrib**2 * f) 
-            self.ImD = (self.delta_0+self.delta_c-self.Gamma)  *self.L_eff_q0 / np.sum( self.pump_mode_distrib**2 * f)   # 1. A. Y. Kolesnikova and I. D. Vatnik, "Theory of nonlinear whispering-gallery-mode dynamics in surface nanoscale axial photonics microresonators," Phys. Rev. A 108, 033506 (2023).
+        if self._C2_um==None:
+            self._C2_um = self.delta_c *  self._L_eff_q0_um / np.sum( self.pump_mode_distrib**2 * f) 
+            self._ImD_um = (self.delta_0+self.delta_c-self.Gamma)  *self._L_eff_q0_um / np.sum( self.pump_mode_distrib**2 * f)   # 1. A. Y. Kolesnikova and I. D. Vatnik, "Theory of nonlinear whispering-gallery-mode dynamics in surface nanoscale axial photonics microresonators," Phys. Rev. A 108, 033506 (2023).
             
         elif self.delta_0==None:
-            self.delta_0=(self.ImD-self.C2) / (self.L_eff_q0 / np.sum( self.pump_mode_distrib**2 * f) )+self.Gamma
-            self.delta_c=self.C2 / (self.L_eff_q0 / np.sum( self.pump_mode_distrib**2 * f) )
+            self.delta_0=(self._ImD_um-self._C2_um) / (self._L_eff_q0_um / np.sum( self.pump_mode_distrib**2 * f) )+self.Gamma
+            self.delta_c=self._C2_um / (self._L_eff_q0_um / np.sum( self.pump_mode_distrib**2 * f) )
         
             
             
@@ -356,14 +410,14 @@ class SNAP_nonlinear_system:
         
         # Calculate nonlinear coefficients
         g0 = (3 * self.omega[0] * chi * self.I_matrix / 
-              self.V_eff_q0 / self.coef_disp_mat[0] / 2 / self.n[0]**2)
+              self._V_eff_q0_um / self.coef_disp_mat[0] / 2 / self.n[0]**2)
         self.g0 = g0 * ( self.pump_mode_distrib[0]**4 / 2 + 
                    self.pump_mode_distrib[-1]**4 / 2 + 
-                   np.sum( self.pump_mode_distrib[1:-1]**4)) * self.SpaceStep
+                   np.sum( self.pump_mode_distrib[1:-1]**4)) * self._h_um
         
         
         P_threshold_nonlinear_effect = ((self.delta_0+self.delta_c)**3 / self.delta_c * EPSILON_0 * 
-                                       self.n[0]**2 * self.V_eff_q0 / self.g0 * 2)
+                                       self.n[0]**2 * self._V_eff_q0_um / self.g0 * 2)
         
         print(f"P_thr_nonl = {P_threshold_nonlinear_effect} W")
         return P_threshold_nonlinear_effect
@@ -379,8 +433,8 @@ class SNAP_nonlinear_system:
  
         P_threshold_nonlinear_effect=self.calculate_pump_mode_params()
         # Coupling function
-        coupling_function = (np.exp(-((self.z - self.Z_taper) / self.CouplingWidth)**2 / 2) / 
-              np.sqrt(2 * np.pi) / self.CouplingWidth)
+        coupling_function = (np.exp(-((self._z_um - self._Z_taper_um) / self._w_um)**2 / 2) / 
+              np.sqrt(2 * np.pi) / self._w_um)
       
         with suppress_warnings():  
             
@@ -415,38 +469,38 @@ class SNAP_nonlinear_system:
                     # Calculate effective lengths
                     L_eff_q_plus = (Z1[0]**2 / 2 + 
                                     Z1[-1]**2 / 2 + 
-                                    np.sum(Z1[1:-1]**2)) * self.SpaceStep
+                                    np.sum(Z1[1:-1]**2)) * self._h_um
                     L_eff_q_minus = (Z2[0]**2 / 2 + 
                                      Z2[-1]**2 / 2 + 
-                                     np.sum(Z2[1:-1]**2)) * self.SpaceStep
+                                     np.sum(Z2[1:-1]**2)) * self._h_um
                     
                     # Calculate nonlinear coefficients
                     g1 = (3 * self.omega * chi * self.I_matrix / 
                           (self.I_vec * L_eff_q_plus) / self.coef_disp_mat / 2 / self.n**2)
-                    delta1 = (self.ImD * np.sum(Z1**2 * coupling_function) * self.SpaceStep / 
+                    delta1 = (self._ImD_um * np.sum(Z1**2 * coupling_function) * self._h_um / 
                               L_eff_q_plus + self.Gamma)
-                    delta2 = (self.ImD * np.sum(Z2**2 * coupling_function) * self.SpaceStep / 
+                    delta2 = (self._ImD_um * np.sum(Z2**2 * coupling_function) * self._h_um / 
                               L_eff_q_minus + self.Gamma)
                     
                     g11 = g1 * ( self.pump_mode_distrib[0]**2 * Z1[0]**2 / 2 + 
                                 self.pump_mode_distrib[-1]**2 * Z1[-1]**2 / 2 + 
-                                np.sum( self.pump_mode_distrib[1:-1]**2 * Z1[1:-1]**2)) * self.SpaceStep
+                                np.sum( self.pump_mode_distrib[1:-1]**2 * Z1[1:-1]**2)) * self._h_um
                     g12 = g1 * ( self.pump_mode_distrib[0]**2 * Z1[0] * Z2[0] / 2 + 
                                 self.pump_mode_distrib[-1]**2 * Z1[-1] * Z2[-1] / 2 + 
-                                np.sum( self.pump_mode_distrib[1:-1]**2 * Z1[1:-1] * Z2[1:-1])) * self.SpaceStep
+                                np.sum( self.pump_mode_distrib[1:-1]**2 * Z1[1:-1] * Z2[1:-1])) * self._h_um
                     
                     g2 = (3 * self.omega * chi * self.I_matrix / 
                           (self.I_vec * L_eff_q_minus) / self.coef_disp_mat / 2 / self.n**2)
                     g22 = g2 * ( self.pump_mode_distrib[0]**2 * Z2[0]**2 / 2 + 
                                 self.pump_mode_distrib[-1]**2 * Z2[-1]**2 / 2 + 
-                                np.sum( self.pump_mode_distrib[1:-1]**2 * Z2[1:-1]**2)) * self.SpaceStep
+                                np.sum( self.pump_mode_distrib[1:-1]**2 * Z2[1:-1]**2)) * self._h_um
                     g21 = g2 * ( self.pump_mode_distrib[0]**2 * Z1[0] * Z2[0] / 2 + 
                                 self.pump_mode_distrib[-1]**2 * Z1[-1] * Z2[-1] / 2 + 
-                                np.sum( self.pump_mode_distrib[1:-1]**2 * Z1[1:-1] * Z2[1:-1])) * self.SpaceStep
+                                np.sum( self.pump_mode_distrib[1:-1]**2 * Z1[1:-1] * Z2[1:-1])) * self._h_um
                     
                     Disp = (D_in[self.q0 + mu] + D_in[self.q0 - mu]) / 2
                     
-                    F = np.sqrt(P * self.delta_c / (self.I_vec *  self.L_eff_q0) / np.squeeze(self.n)**2 / EPSILON_0) # scalar, otherwise A_vals becomes 2D
+                    F = np.sqrt(P * self.delta_c / (self.I_vec *  self._L_eff_q0_um) / np.squeeze(self.n)**2 / EPSILON_0) # scalar, otherwise A_vals becomes 2D
                     A_vals = np.linspace(np.sqrt(delta1 * delta2) / np.sqrt(g12 * g21), 
                                         F**2 / (self.delta_c+self.delta_0)**2, 100).ravel() # 1D even if g or n are arrays of length 1
                     
@@ -490,43 +544,42 @@ class SNAP_nonlinear_system:
         
 if __name__ == "__main__":
     
-    h_width=3000 #mkm
-    MaxRadVar=0.01 # mkm
-    z_dr=np.linspace(-h_width*0.7, h_width*0.7,num=1000)
-    dr=np.zeros(len(z_dr))
-    dr[np.abs(z_dr) <= h_width/2] = MaxRadVar
-    length_of_steepness=200
-    mask1 = (z_dr > h_width/2) & (z_dr <= h_width/2 + length_of_steepness)
-    dr[mask1] = np.linspace(MaxRadVar, 0, np.sum(mask1))
-    mask2= (z_dr <- h_width/2) & (z_dr>= -h_width/2 - length_of_steepness)
-    dr[mask2] = np.linspace(0, MaxRadVar, np.sum(mask2))
-    cone=0.001
-    dr+=cone*(z_dr-np.min(z_dr))*1e-3
-    dr+=np.random.random(len(z_dr))*0.0005
+    h_width=3 # mm
+    MaxERV=14.4 # nm
+    z_ERV=np.linspace(-h_width*0.7, h_width*0.7,num=1000) # mm
+    ERV=np.zeros(len(z_ERV))
+    ERV[np.abs(z_ERV) <= h_width/2] = MaxERV
+    length_of_steepness=0.2 # mm
+    mask1 = (z_ERV > h_width/2) & (z_ERV <= h_width/2 + length_of_steepness)
+    ERV[mask1] = np.linspace(MaxERV, 0, np.sum(mask1))
+    mask2= (z_ERV <- h_width/2) & (z_ERV>= -h_width/2 - length_of_steepness)
+    ERV[mask2] = np.linspace(0, MaxERV, np.sum(mask2))
+    cone=1.44 # nm/mm
+    ERV+=cone*(z_ERV-np.min(z_ERV))
+    ERV+=np.random.random(len(z_ERV))*0.7
     
     plt.figure()
-    plt.plot(z_dr,dr)
+    plt.plot(z_ERV,ERV)
     
     
     params = {
     'delta_0': 7e6, #total losses s^-1
     'delta_c': 7e6, # taper coupling, s^-1
     'Gamma': 4e6, # internal losses of the resonator, s^-1
-    'Z_taper': 0, #   Taper position along z in microns
+    'Z_taper': 0, #   Taper position along z, mm
     'q0': 100, # Pump axial mode number (counting from 0)
     'mu_max': 3, # maximum detuning that is taken into account
     'P_max': 1, # Desired power threshold
     'm_val': 354, # azimuthal number
-    'CouplingWidth': 1, #  half-width of the taper in the constriction (half-width of the Gaussian function)
-    'RadiusFiber':62.5, # Fiber radius 
-    'z_dr': z_dr,  # grid for ERV in mkm. Note that internal interpolation will be applied!
-    'dr': dr  ,         # ERV,
-    # 'C2':33887358691.86023,
-    # 'ImD':33887358691.86023
+    'CouplingWidth': 1e-3, #  half-width of the taper in the constriction (half-width of the Gaussian function), mm
+    'RadiusFiber':62.5e-3, # Fiber radius, mm
+    'z_ERV': z_ERV,  # grid for ERV in mm. Note that internal interpolation will be applied!
+    'ERV': ERV,         # ERV, nm
+    # 'C2':33887358.69186023, # mm/s
+    # 'ImD':33887358.69186023
     }
     
     # Создание и запуск системы
     SNAP = SNAP_nonlinear_system(params)
     SNAP.calculate_modes()
     min_threshold = SNAP.find_min_positive_threshold()
-

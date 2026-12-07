@@ -11,10 +11,10 @@ Modification model: writing an ERV profile on a fiber by CO2 laser shots.
 - export of the plan: csv (for any stage program) and ImpulseMaker *.ims ('Point by point');
 - analysis of the written resonator with SNAP_model.SNAP (modes, FSR, number of modes within a tolerance).
 
-ERV convention (as in SNAP_model): delta_lambda/lambda_0 = ERV/(n*R_0). ERV in nm, x in mkm.
+ERV convention (as in SNAP_model): delta_lambda/lambda_0 = ERV/(n*R_0). ERV in nm, x and all other lengths in mm.
 Example of use: examples/Modification/making parabola.
 '''
-__version__ = '1.0'
+__version__ = '2.0'  # 2.0: all lengths in mm (were mkm)
 __date__ = '2026.12.07'
 
 import json
@@ -31,8 +31,8 @@ except ImportError:
 LIGHT_SPEED = 299792458.0  # m/s
 RESPONSE_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'modification_response')
 DEFAULT_RESPONSE_FILE = os.path.join(RESPONSE_FOLDER, 'shot_response.csv')
-SHOT_FWHM = 36.0          # mkm, single-shot Gaussian modification
-SHOT_PERIOD_S = 5       # s per shot (100 ms on + cooling + stage move), used for time estimates
+SHOT_FWHM = 0.036         # mm, single-shot Gaussian modification
+SHOT_PERIOD_S = 5         # s per shot (100 ms on + cooling + stage move), used for time estimates
 # CO2 laser power fluctuations after warm-up (modification_response/laser_power_2021-06-13, see laser_power_stats):
 # std 0.45-0.8 % (0.45-0.5 % at 6.8 W), correlation time ~1-2 min (40-60 s at 6.8 W). First ~60 s after
 # switching on - transient up to ~10 %.
@@ -107,7 +107,7 @@ def default_response():
 # Writing models
 # =============================================================================
 def dose_profile(x, shots_z, weights=None, fwhm=SHOT_FWHM):
-    '''Sum of unit-peak Gaussians of width fwhm (mkm) = dose on the grid x. weights - per-shot dose factors.'''
+    '''Sum of unit-peak Gaussians of width fwhm (mm) = dose on the grid x (mm). weights - per-shot dose factors.'''
     sigma = fwhm_to_sigma(fwhm)
     shots_z = np.asarray(shots_z)
     if weights is None:
@@ -123,7 +123,7 @@ def dose_profile(x, shots_z, weights=None, fwhm=SHOT_FWHM):
 def written_erv(x, shots_z, weights=None, fwhm=SHOT_FWHM, response=None):
     '''
     ERV (nm) written by a set of shots: ERV = F(sum of Gaussians), F - saturation curve of the response.
-    weights - per-shot dose factors (writing errors), fwhm - single-shot FWHM, mkm.
+    weights - per-shot dose factors (writing errors), fwhm - single-shot FWHM, mm.
     '''
     response = response or default_response()
     return response.erv_from_dose(dose_profile(x, shots_z, weights, fwhm))
@@ -147,19 +147,19 @@ def writing_order(n_shots, n_passes=1):
     return pass_id, t_rank
 
 
-def apply_writing_errors(shots_z, amp_error=0.0, pos_error=0.0, drift=0.0, drift_length=1000.0,
+def apply_writing_errors(shots_z, amp_error=0.0, pos_error=0.0, drift=0.0, drift_length=1.0,
                          power_drift=0.0, power_corr_time=LASER_POWER_CORR_TIME, power_sensitivity=35.0,
                          shot_period=SHOT_PERIOD_S,
                          n_passes=1, pass_pos_error=0.0, pass_amp_error=0.0,
-                         stage_periodic_amp=0.0, stage_periodic_period=1000.0, stage_periodic_phase=None, rng=None):
+                         stage_periodic_amp=0.0, stage_periodic_period=1.0, stage_periodic_phase=None, rng=None):
     '''
     Random and systematic writing errors. Shots are assumed sorted left to right (as returned by make_plan).
 
     Independent shot-to-shot errors:
       amp_error         - relative std of the dose of every single shot (0.01 = 1 %);
-      pos_error         - std of the position of every shot, mkm (stage repeatability).
+      pos_error         - std of the position of every shot, mm (stage repeatability).
     Slow drift along z (not tied to time):
-      drift, drift_length - relative std of the dose and its correlation length, mkm.
+      drift, drift_length - relative std of the dose and its correlation length, mm.
     Laser power drift in time:
       power_drift       - relative std of the laser power (0.01 = 1 %); measured: LASER_POWER_STD = 0.5 %;
       power_corr_time   - its correlation time, s (Ornstein-Uhlenbeck process); measured: ~60 s;
@@ -170,10 +170,10 @@ def apply_writing_errors(shots_z, amp_error=0.0, pos_error=0.0, drift=0.0, drift
                           experimentally, e.g. N_0 at 6.8 W and at -5 % power (model: N_0 grows ~6.6 times);
       shot_period       - s per shot (time = shot_period x order of writing).
     Several passes (see writing_order), re-positioning of the sample between passes:
-      pass_pos_error    - std of a rigid shift of each pass, mkm;
+      pass_pos_error    - std of a rigid shift of each pass, mm;
       pass_amp_error    - relative std of the dose of each pass.
     Systematic stage error (lead screw), the same in every pass:
-      stage_periodic_amp, stage_periodic_period - real position = z + amp*sin(2 pi z/period + phase), mkm;
+      stage_periodic_amp, stage_periodic_period - real position = z + amp*sin(2 pi z/period + phase), mm;
       stage_periodic_phase - rad (None -> random).
     Returns (shot positions, per-shot dose factors, shot times in s) to be passed to written_erv.
     '''
@@ -246,47 +246,47 @@ def laser_power_stats(fname, skip=60.0):
 # =============================================================================
 # Target profiles
 # =============================================================================
-def make_grid(L=10000.0, dx=5.0):
-    '''Uniform grid of length L (mkm) centred at 0.'''
+def make_grid(L=10.0, dx=0.005):
+    '''Uniform grid of length L (mm) with step dx (mm) centred at 0.'''
     return np.arange(-L / 2, L / 2 + dx / 2, dx)
 
 
-def required_depth(FSR_Hz, l, n=1.444, R_0=62.5):
-    '''Depth (nm) of the parabola depth*(1-(2z/l)^2) giving the harmonic axial FSR (Hz). l, R_0 in mkm.'''
+def required_depth(FSR_Hz, l, n=1.444, R_0=62.5e-3):
+    '''Depth (nm) of the parabola depth*(1-(2z/l)^2) giving the harmonic axial FSR (Hz). l, R_0 in mm.'''
     k = 2 * np.pi * n * FSR_Hz / LIGHT_SPEED  # 1/m
-    return n * (R_0 * 1e-6) * (l * 1e-6) ** 2 / 8 * k ** 2 * 1e9
+    return n * (R_0 * 1e-3) * (l * 1e-3) ** 2 / 8 * k ** 2 * 1e9
 
 
-def harmonic_FSR(depth, l, n=1.444, R_0=62.5):
-    '''Axial FSR (Hz) of the parabola depth*(1-(2z/l)^2), depth in nm, l and R_0 in mkm.'''
-    return LIGHT_SPEED / (2 * np.pi * n) * np.sqrt(8 * depth * 1e-9 / (n * R_0 * 1e-6 * (l * 1e-6) ** 2))
+def harmonic_FSR(depth, l, n=1.444, R_0=62.5e-3):
+    '''Axial FSR (Hz) of the parabola depth*(1-(2z/l)^2), depth in nm, l and R_0 in mm.'''
+    return LIGHT_SPEED / (2 * np.pi * n) * np.sqrt(8 * depth * 1e-9 / (n * R_0 * 1e-3 * (l * 1e-3) ** 2))
 
 
 def target_erv(x, depth, l, pedestal, z_c=0.0):
     '''Pedestal + parabola inside |z-z_c|<l/2, zero outside (what has to be WRITTEN), nm.'''
     u = (x - z_c) / (l / 2)
-    return np.where(np.abs(u) <= 1, pedestal + depth * (1 - u ** 2), 0.0)
+    return np.where(np.abs(u) <= 1 + 1e-9, pedestal + depth * np.clip(1 - u ** 2, 0, None), 0.0)  # tolerance for rounding of x
 
 
 def fiber_tilt(x, tilt_nm_per_10mm):
-    '''Own linear ERV variation of the fiber, zero at x=0, nm.'''
-    return tilt_nm_per_10mm * x / 10000.0
+    '''Own linear ERV variation of the fiber, zero at x=0 (x in mm), nm.'''
+    return tilt_nm_per_10mm * x / 10.0
 
 
 # =============================================================================
 # Inverse problem: shot plan
 # =============================================================================
 def shot_density(x, erv_target, fwhm=SHOT_FWHM, response=None):
-    '''Shot density (shots per mkm) needed to write erv_target (nm) on the grid x (mkm).'''
+    '''Shot density (shots per mm) needed to write erv_target (nm) on the grid x (mm).'''
     response = response or default_response()
     D = response.dose_from_erv(erv_target)
     return D / (np.sqrt(2 * np.pi) * fwhm_to_sigma(fwhm))
 
 
-def plan_A(x, rho, stage_step=0.1):
+def plan_A(x, rho, stage_step=1e-4):
     '''
     One shot per position, variable spacing: shot i is placed where the cumulative number of shots equals i+1/2,
-    then rounded to the positioning step stage_step (mkm). Returns shot positions, mkm.
+    then rounded to the positioning step stage_step (mm). Returns shot positions, mm.
     '''
     dx = x[1] - x[0]
     Q = np.concatenate([[0], np.cumsum(0.5 * (rho[1:] + rho[:-1]) * dx)])
@@ -295,9 +295,9 @@ def plan_A(x, rho, stage_step=0.1):
     return np.round(z / stage_step) * stage_step
 
 
-def plan_B(x, rho, d=5.0):
+def plan_B(x, rho, d=0.005):
     '''
-    Fixed grid of positions with spacing d (mkm), integer number of shots per position (error diffusion).
+    Fixed grid of positions with spacing d (mm), integer number of shots per position (error diffusion).
     Returns (shot positions with repeats, unique positions, number of shots at each position).
     '''
     grid = np.arange(x[0], x[-1] + d / 2, d)
@@ -311,22 +311,22 @@ def plan_B(x, rho, d=5.0):
     return np.repeat(grid, counts), grid[counts > 0], counts[counts > 0]
 
 
-def make_plan(x, FSR_Hz, l, pedestal, kind='A', d=5.0, stage_step=0.1, fwhm=SHOT_FWHM,
-              response=None, n=1.444, R_0=62.5, shot_period=SHOT_PERIOD_S):
+def make_plan(x, FSR_Hz, l, pedestal, kind='A', d=0.005, stage_step=1e-4, fwhm=SHOT_FWHM,
+              response=None, n=1.444, R_0=62.5e-3, shot_period=SHOT_PERIOD_S):
     '''
     Shot plan for a target 'pedestal + parabola' with a given axial FSR, centred at z=0.
 
-    x          - uniform grid, mkm, covering the parabola (|z| <= l/2);
+    x          - uniform grid, mm, covering the parabola (|z| <= l/2);
     FSR_Hz     - target axial FSR, Hz; with l it defines the depth (required_depth), depth ~ l^2 FSR^2;
                  pedestal + depth must stay below the saturation of the response;
-    l          - full width of the parabola, mkm;
+    l          - full width of the parabola, mm;
     pedestal   - uniform level under the parabola, nm (~0.3 nm keeps the shot spacing at the edges <~ FWHM);
-    kind       - 'A': one shot per position, variable spacing, rounded to stage_step (mkm);
-                 'B': fixed grid with spacing d (mkm), several shots per position;
-    fwhm       - single-shot FWHM assumed for planning, mkm;
+    kind       - 'A': one shot per position, variable spacing, rounded to stage_step (mm);
+                 'B': fixed grid with spacing d (mm), several shots per position;
+    fwhm       - single-shot FWHM assumed for planning, mm;
     response   - ShotResponse (default: modification_response/shot_response.csv);
-    n, R_0     - refractive index and fiber radius (mkm) for the depth.
-    Returns (shots: positions of all shots sorted left to right, mkm; T: target ERV on x, nm; info: dict).
+    n, R_0     - refractive index and fiber radius (mm) for the depth.
+    Returns (shots: positions of all shots sorted left to right, mm; T: target ERV on x, nm; info: dict).
     '''
     response = response or default_response()
     depth = required_depth(FSR_Hz, l, n, R_0)
@@ -337,11 +337,11 @@ def make_plan(x, FSR_Hz, l, pedestal, kind='A', d=5.0, stage_step=0.1, fwhm=SHOT
         positions, counts = np.unique(shots, return_counts=True)
     else:
         shots, positions, counts = plan_B(x, rho, d)
-    info = dict(FSR_MHz=FSR_Hz / 1e6, l_mm=l / 1e3, depth_nm=depth, pedestal_nm=pedestal,
+    info = dict(FSR_MHz=FSR_Hz / 1e6, l_mm=l, depth_nm=depth, pedestal_nm=pedestal,
                 kind=kind, n_shots=len(shots), n_positions=len(positions),
                 max_shots_per_position=int(counts.max()),
-                min_spacing_um=float(np.min(np.diff(positions))) if len(positions) > 1 else np.nan,
-                max_spacing_um=float(np.max(np.diff(positions))) if len(positions) > 1 else np.nan,
+                min_spacing_mm=float(np.min(np.diff(positions))) if len(positions) > 1 else np.nan,
+                max_spacing_mm=float(np.max(np.diff(positions))) if len(positions) > 1 else np.nan,
                 time_h=len(shots) * shot_period / 3600)
     return shots, T, info
 
@@ -349,11 +349,11 @@ def make_plan(x, FSR_Hz, l, pedestal, kind='A', d=5.0, stage_step=0.1, fwhm=SHOT
 # =============================================================================
 # Export of the plan
 # =============================================================================
-def plan_steps(shots, n_passes=1, approach_um=100.0):
+def plan_steps(shots, n_passes=1, approach_mm=0.1):
     '''
-    Steps of the stage in the order of execution: before every pass an approach move (no shot) approach_um to
+    Steps of the stage in the order of execution: before every pass an approach move (no shot) approach_mm to
     the left of its first shot, then the shots of the pass left to right.
-    Returns (z of every step, mkm; fire flags 1/0; pass numbers from 1).
+    Returns (z of every step, mm; fire flags 1/0; pass numbers from 1).
     '''
     shots = np.asarray(shots, dtype=float)
     pass_id, t_rank = writing_order(len(shots), n_passes)
@@ -362,37 +362,37 @@ def plan_steps(shots, n_passes=1, approach_um=100.0):
     zs, fire, ps = [], [], []
     for i in range(len(z)):
         if i == 0 or p[i] != p[i - 1]:
-            zs.append(z[i] - approach_um), fire.append(0), ps.append(p[i])
+            zs.append(z[i] - approach_mm), fire.append(0), ps.append(p[i])
         zs.append(z[i]), fire.append(1), ps.append(p[i])
     return np.array(zs), np.array(fire), np.array(ps)
 
 
-def save_plan_csv(fname, shots, n_passes=1, z_origin_mm=0.0, shot_period=SHOT_PERIOD_S, approach_um=100.0,
+def save_plan_csv(fname, shots, n_passes=1, z_origin_mm=0.0, shot_period=SHOT_PERIOD_S, approach_mm=0.1,
                   header_info=None):
     '''
     Save the plan for a stage program: one row per step, in the order of execution ('#' lines - parameters).
     Columns: step, fire (1 - move and shoot, 0 - approach move only), pass, shot (0 for approach rows),
-             stage_position_mm (= z_origin_mm + z), z_um (relative to the parabola centre), time_s (nominal).
+             stage_position_mm (= z_origin_mm + z), z_mm (relative to the parabola centre), time_s (nominal).
     '''
-    z, fire, p = plan_steps(shots, n_passes, approach_um)
+    z, fire, p = plan_steps(shots, n_passes, approach_mm)
     shot_no = np.cumsum(fire) * fire
     t = (np.cumsum(fire) - fire) * shot_period
-    rows = np.column_stack([np.arange(1, len(z) + 1), fire, p, shot_no, z_origin_mm + z / 1000, z, t])
+    rows = np.column_stack([np.arange(1, len(z) + 1), fire, p, shot_no, z_origin_mm + z, z, t])
     lines = ['# CO2 shot plan (SNAP modification_model)']
     for k, v in (header_info or {}).items():
         lines.append('# {} = {}'.format(k, v))
-    lines.append('# n_shots = {}, n_passes = {}, z_origin_mm = {}, shot_period_s = {}, approach_um = {}'.format(
-        int(fire.sum()), n_passes, z_origin_mm, shot_period, approach_um))
+    lines.append('# n_shots = {}, n_passes = {}, z_origin_mm = {}, shot_period_s = {}, approach_mm = {}'.format(
+        int(fire.sum()), n_passes, z_origin_mm, shot_period, approach_mm))
     lines.append('# fire=1: move and shoot; fire=0: approach move without shot (every pass goes left to right)')
-    lines.append('step,fire,pass,shot,stage_position_mm,z_um,time_s')
+    lines.append('step,fire,pass,shot,stage_position_mm,z_mm,time_s')
     with open(fname, 'w', encoding='utf-8') as fh:
         fh.write('\n'.join(lines) + '\n')
-        np.savetxt(fh, rows, delimiter=',', fmt=['%d', '%d', '%d', '%d', '%.5f', '%.2f', '%.1f'])
+        np.savetxt(fh, rows, delimiter=',', fmt=['%d', '%d', '%d', '%d', '%.5f', '%.5f', '%.1f'])
     return fname
 
 
 def save_plan_ims(fname, shots, laser_power, open_time_ms=100, period_ms=1000, n_passes=1, z_origin_mm=0.0,
-                  approach_um=100.0, comment_lines=None):
+                  approach_mm=0.1, comment_lines=None):
     '''
     Save the same plan in the ImpulseMaker savefile format (*.ims), mode 'Point by point':
     every row is one shot (N=1) or an approach move (N=0), coordinates in mm.
@@ -400,11 +400,11 @@ def save_plan_ims(fname, shots, laser_power, open_time_ms=100, period_ms=1000, n
     laser_power  - value of the ImpulseMaker power box (as in its calibration);
     open_time_ms - shutter open time, ms; period_ms - shutter period per shot, ms (stage move time on top).
     '''
-    z, fire, p = plan_steps(shots, n_passes, approach_um)
-    xs = z_origin_mm + z / 1000
+    z, fire, p = plan_steps(shots, n_passes, approach_mm)
+    xs = z_origin_mm + z
     code = ['# CO2 shot plan (SNAP modification_model),',
-            '# {} shots, {} passes, approach {} um; rows with N=0 are approach moves.'.format(
-                int(fire.sum()), n_passes, approach_um)]
+            '# {} shots, {} passes, approach {} mm; rows with N=0 are approach moves.'.format(
+                int(fire.sum()), n_passes, approach_mm)]
     code += ['# ' + c for c in (comment_lines or [])]
     code += ['f = 0']
     with open(fname, 'w', encoding='utf-8', newline='\n') as fh:
@@ -424,18 +424,18 @@ def save_plan_ims(fname, shots, laser_power, open_time_ms=100, period_ms=1000, n
 # =============================================================================
 # Analysis with SNAP_model
 # =============================================================================
-def make_SNAP(x, ERV, wavelengths=None, lambda_0=1550.0, R_0=62.5, n=1.444, **kwargs):
-    '''SNAP_model.SNAP object for the profile (convenience wrapper).'''
+def make_SNAP(x, ERV, wavelengths=None, lambda_0=1550.0, R_0=62.5e-3, n=1.444, **kwargs):
+    '''SNAP_model.SNAP object for the profile (convenience wrapper). x, R_0 in mm, ERV in nm.'''
     return SNAP_model.SNAP(x, ERV, wavelengths, lambda_0=lambda_0, R_0=R_0, refractive_index=n, **kwargs)
 
 
 def analyse_modes(snap, region, FSR_target=None, tol=0.10, n_work=10, loc_threshold=0.99):
     '''
-    Modes of a SNAP object (find_modes is called if needed) localized in region=(z1, z2):
+    Modes of a SNAP object (find_modes is called if needed) localized in region=(z1, z2), mm:
     a mode is localized if >= loc_threshold of |Z|^2 is inside region.
     Returns dict:
       FSR_MHz      - FSR_q between consecutive modes (SNAP.get_FSR), MHz;
-      localized    - bool per mode; centres - mode centres, mkm;
+      localized    - bool per mode; centres - mode centres, mm;
       confined     - the first n_work+1 modes are localized;
       max_dev      - max |FSR_q/FSR_target - 1| over q < n_work (if FSR_target is given);
       ok           - confined and max_dev <= tol;

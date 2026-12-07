@@ -60,7 +60,7 @@ x,x_ERV,ERV_0=SNAP_ThermalModel.make_uneven_grids(-8, 8, x_ERV_init,ERV_0_init,m
 
 T_0=np.ones(len(x))*20
 model=SNAP_ThermalModel.SNAP_ThermalModel(x,T_0,T_bound=T_0[0],r_out=r_0, absorption=absorption_in_water_layer) 
-model.set_SNAP_parameters(x_ERV, ERV_0, intristic_losses=intristic_losses, lambda_0=lambda_0)
+model.set_SNAP_parameters(x_ERV, ERV_0, intristic_losses=intristic_losses, lambda_0=lambda_0, refractive_index=refractive_index)
 model.set_taper_parameters( taper_C2=taper_C2, taper_ImD=taper_ImD,taper_position=taper_position, taper_losses=taper_losses)
 freqs=3e8/(model.resonances)
 

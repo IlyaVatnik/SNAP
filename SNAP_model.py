@@ -9,8 +9,10 @@ After papers
 1. Sumetsky, M. Theory of SNAP devices: basic equations and comparison with the experiment. Opt. Express 20, 22537 (2012).
 2. Vitullo, D. L. P., Zaki, S., Jones, D. E., Sumetsky, M. & Brodsky, M. Coupling between waveguides and microresonators: the local approach. Opt. Express 28, 25908 (2020).
 '''
-__version__='2.10'
+__version__='3.0'
 __date__='2026.12.07'
+# 3.0: ALL LENGTHS IN MM: x, R_0 in mm; taper Csquared, ReD, ImD_exc in 1/mm (were mkm and 1/mkm).
+#      ERV stays in nm, wavelengths and res_width in nm. Non-uniform grid x is supported.
 # 2.10: solve_Shrodinger uses the tridiagonal eigensolver (same results, much faster); bottleneck is optional
 
 import numpy as np
@@ -23,8 +25,9 @@ import scipy.linalg as la
 import matplotlib.pyplot as plt
 import pickle
 import scipy.signal
+import scipy.integrate
 
-LIGHT_SPEED=299792458*1e-3 # mkm/ns
+LIGHT_SPEED=299792458 # m/s
 
 # class Taper():
     
@@ -41,24 +44,33 @@ class SNAP():
         
 
     
-    def __init__(self,x=None,ERV=None,Wavelengths=None,lambda_0=1550,taper_absS=0.9,taper_phaseS=0,taper_ReD=0.0002,taper_ImD_exc=1e-4,taper_Csquared=1e-2,
-                 res_width=1e-4,R_0=62.5,refractive_index=1.45): # Note that x is in microns!
-        
+    def __init__(self,x=None,ERV=None,Wavelengths=None,lambda_0=1550,taper_absS=0.9,taper_phaseS=0,taper_ReD=0.2,taper_ImD_exc=0.1,taper_Csquared=10,
+                 res_width=1e-4,R_0=62.5e-3,refractive_index=1.45): 
+        '''
+        x                - grid along the fiber axis, mm (may be non-uniform)
+        ERV              - effective radius variation on x, nm; convention delta_lambda/lambda_0 = ERV/(R_0*n)
+        Wavelengths      - wavelengths for the transmission, nm
+        lambda_0         - cutoff wavelength of the undisturbed cylinder, nm
+        taper_absS, taper_phaseS - |S_0| and phase of S_0 (in parts of pi) of the taper
+        taper_ReD, taper_ImD_exc, taper_Csquared - taper parameters, 1/mm
+        res_width        - HWHM of the resonance due to inner losses, nm
+        R_0              - fiber radius, mm
+        refractive_index - cladding refractive index
+        '''
         self.res_width=res_width    # nm, HWHM of the resonance (Lorentzian 1/(E-E_n+i*Gamma)), inner losses of resonator
-        self.R_0=R_0                  ## mkm, Fiber radius
+        self.R_0=R_0                  ## mm, Fiber radius
         self.refractive_index=refractive_index                 ## Cladding refractive index
         
         self.lambda_0=lambda_0  # nm, resonance wavelength for the undisturbed cylinder
         
         # ERV convention: delta_lambda/lambda_0 = ERV/(R_0*n)
         self.ERV=ERV # nm
-        self.x=x  # mkm, uniform grid is assumed
+        self.x=None  # mm
         self.N=None
         self.U=None
+        self._Tmtx_custom=None
         if x is not None:
-            self.N=len(x)
-            self.dx=x[1]-x[0]
-            self.Tmtx=-1/self.dx**2*sparse.diags([-2*np.ones(self.N),np.ones(self.N)[1:],np.ones(self.N)[1:]],[0,-1,1]).toarray()
+            self._set_grid(x)
             
 
         
@@ -68,9 +80,9 @@ class SNAP():
         
         self.taper_absS=taper_absS  
         self.taper_phaseS=taper_phaseS  # * pi, this parameter is in parts of one pi
-        self.taper_Csquared=taper_Csquared # 1/mkm
-        self.taper_ReD=taper_ReD # 1/mkm
-        self.taper_ImD_exc=taper_ImD_exc # 1/mkm
+        self.taper_Csquared=taper_Csquared # 1/mm
+        self.taper_ReD=taper_ReD # 1/mm
+        self.taper_ImD_exc=taper_ImD_exc # 1/mm
         
         
         self.mode_distribs=None
@@ -88,14 +100,52 @@ class SNAP():
         self.only_bound_states=True # if False, Green function includes all eigenstates of the box (needed near and below lambda_0, e.g. for uniform fiber)
         self._update_derived_params()
         
+    def _set_grid(self,x):
+        '''
+        grid x (mm), possibly non-uniform.
+        -d2/dx2 is discretized by the three-point scheme for a non-uniform grid,
+            -2/(h_{i-1}+h_i) * [ (psi_{i+1}-psi_i)/h_i - (psi_i-psi_{i-1})/h_{i-1} ],
+        with psi=0 one step beyond the ends (the same as before for a uniform grid).
+        With weights w_i=(h_{i-1}+h_i)/2 the problem becomes symmetric: phi=sqrt(w)*psi,
+        and integral(psi**2 dx)=sum(w*psi**2)=sum(phi**2).
+        '''
+        x=np.asarray(x,dtype=float)
+        if np.any(np.diff(x)<=0):
+            raise ValueError('x must be strictly increasing')
+        self.x=x
+        self.N=len(x)
+        h=np.diff(x)
+        self.dx=h[0]
+        h_ext=np.concatenate(([h[0]],h,[h[-1]]))   # h_{-1}=h_0, h_{N-1}=h_{N-2}
+        self.weights=0.5*(h_ext[:-1]+h_ext[1:])     # w_i, mm
+        A_diag=1/h_ext[:-1]+1/h_ext[1:]             # symmetric matrix W*(-d2/dx2)
+        self._T_diag=A_diag/self.weights
+        self._T_offdiag=-1/h/np.sqrt(self.weights[:-1]*self.weights[1:])
+        self.uniform_grid=bool(np.allclose(h,h[0],rtol=1e-6,atol=0))
+
+    @property
+    def Tmtx(self):
+        '''dense (symmetrized) kinetic matrix -d2/dx2; kept for backward compatibility'''
+        if getattr(self,"_Tmtx_custom",None) is not None:
+            return self._Tmtx_custom
+        return np.diag(self._T_diag)+np.diag(self._T_offdiag,1)+np.diag(self._T_offdiag,-1)
+
+    @Tmtx.setter
+    def Tmtx(self,value):
+        '''a user-defined kinetic matrix (for a uniform grid, acts on psi*sqrt(dx))'''
+        self._Tmtx_custom=np.asarray(value)
+        self.eigvals=None
+        self.eigvecs=None
+        self.need_to_update_transmission=True
+
     def _update_derived_params(self):
         '''
         recalculate everything that depends on fiber parameters and drop cached modes
         '''
-        self.k0=2*np.pi*self.refractive_index/(self.lambda_0*1e-3) # in 1/mkm
-        self.res_width_norm=8*np.pi**2*self.refractive_index**2/(self.lambda_0*1e-3)**3*self.res_width*1e-3
+        self.k0=2*np.pi*self.refractive_index/(self.lambda_0*1e-6) # in 1/mm
+        self.res_width_norm=8*np.pi**2*self.refractive_index**2/(self.lambda_0*1e-6)**3*self.res_width*1e-6 # 1/mm**2
         if self.ERV is not None:
-            self.U=-2*self.k0**2*np.asarray(self.ERV)*(1e-3)/self.R_0/self.refractive_index
+            self.U=-2*self.k0**2*np.asarray(self.ERV)*(1e-6)/self.R_0/self.refractive_index # ERV nm -> mm
         self.eigvals=None
         self.eigvecs=None
         self.need_to_update_transmission=True
@@ -111,7 +161,7 @@ class SNAP():
         if res_width is not None:
             self.res_width=res_width    # in nm, resonance width corresponding to inner losses of resonator
         if R_0 is not None:
-            self.R_0=R_0                  ## Fiber radius, in um
+            self.R_0=R_0                  ## Fiber radius, in mm
         if n is not None:
             self.refractive_index=n                 ## Cladding refractive index
         self._update_derived_params()
@@ -134,7 +184,7 @@ class SNAP():
             self.need_to_update_transmission=True
         
         if Csquared is not None:
-            self.taper_Csquared=Csquared
+            self.taper_Csquared=Csquared # 1/mm
             self.need_to_update_transmission=True
         if ReD is not None:
             self.taper_ReD=ReD
@@ -190,28 +240,29 @@ class SNAP():
                 
         '''
         by default, modes are normilazed such that max(|Z|)=1
-        If normalized_on_integral - normalization integral(Z**2 dx)=1, which is needed for the Green function
+        If normalized_on_integral - normalization integral(Z**2 dx)=1 (dx in mm), which is needed for the Green function
         only_bound_states - keep only states with E<0 (wavelengths > lambda_0)
         Returns eigvals (ascending) and eigvecs with shape (number_of_modes, N)
         '''
-        d=np.diag(self.Tmtx)+self.U
-        e=np.diag(self.Tmtx,1)
-        if np.count_nonzero(self.Tmtx)<=3*self.N-2: # Hamiltonian is tridiagonal: fast solver
+        U=np.zeros(self.N) if self.U is None else self.U
+        if getattr(self,"_Tmtx_custom",None) is None: # tridiagonal Hamiltonian: fast solver
+            d=self._T_diag+U
+            e=self._T_offdiag
             if only_bound_states:
                 (eigvals,eigvecs)=la.eigh_tridiagonal(d,e,select='v',select_range=(-np.inf,0),check_finite=False)
             else:
                 (eigvals,eigvecs)=la.eigh_tridiagonal(d,e,check_finite=False)
-            eigvecs=eigvecs.T # columns have sum(v**2)=1
-        else: # Tmtx was changed by the user to a non-tridiagonal matrix
-            (eigvals,eigvecs)=la.eigh(self.Tmtx+np.diag(self.U),check_finite=False)
+            eigvecs=eigvecs.T # rows are phi=sqrt(w)*psi with sum(phi**2)=1
+            eigvecs=eigvecs/np.sqrt(self.weights)  # integral (psi**2 dx) =1
+        else: # Tmtx was set by the user
+            (eigvals,eigvecs)=la.eigh(self._Tmtx_custom+np.diag(U),check_finite=False)
             eigvecs=eigvecs.T
             if only_bound_states:
                 indexes=np.where(eigvals<0)
                 eigvals,eigvecs=eigvals[indexes],eigvecs[indexes]
+            eigvecs=eigvecs/np.sqrt(self.dx)
         
-        if normalized_on_integral:
-            eigvecs=eigvecs/np.sqrt(self.dx)  #  integral (psi**2 dx) =1
-        else:
+        if not normalized_on_integral:
             eigvecs=eigvecs/np.max(np.abs(eigvecs),axis=1)[:,None]
         
         return eigvals,eigvecs
@@ -227,11 +278,15 @@ class SNAP():
     
 
     def get_delay(self,z1,z2,wavelength):
+        '''
+        group delay (ns) between z1 and z2 (mm) at the wavelength (nm)
+        '''
         ind1=np.argmin(abs(z1-self.x))
         ind2=np.argmin(abs(z2-self.x))
-        integral=self.refractive_index/LIGHT_SPEED*scipy.integrate.trapezoid(1/np.sqrt(1-(wavelength/self.lambda_0)**2 * (1-2*self.ERV[ind1:ind2]*(1e-3)/self.R_0/self.refractive_index)),
-                                                                             dx=self.x[1]-self.x[0])
-        return integral 
+        ERV=np.asarray(self.ERV)[ind1:ind2]
+        integral=scipy.integrate.trapezoid(1/np.sqrt(1-(wavelength/self.lambda_0)**2 * (1-2*ERV*(1e-6)/self.R_0/self.refractive_index)),
+                                           x=self.x[ind1:ind2]) # mm
+        return self.refractive_index*integral*1e-3/LIGHT_SPEED*1e9 # ns
 
     
     def find_modes(self,plot_at_spectrogram=False):
@@ -267,16 +322,15 @@ class SNAP():
     
     def calculate_mode_lengths(self):
         '''
-        Lq = integral (Z**2)dz , mkm
+        Lq = integral (Z**2)dz with max|Z|=1, mm
         '''
-        self.mode_lengths=np.zeros(len(self.mode_wavelengths))
-        for ii,m in enumerate(self.mode_distribs):
-            self.mode_lengths[ii]=np.sum(m**2)*self.dx
+        self._ensure_modes()
+        self.mode_lengths=np.sum(self.mode_distribs**2*self.weights[None,:],axis=1)
     
     def get_FSR(self,number_of_modes=None):
         if number_of_modes==None:
             number_of_modes=len(self.mode_wavelengths)
-        freqs=LIGHT_SPEED*1e3/self.mode_wavelengths[:number_of_modes] # in GHz
+        freqs=LIGHT_SPEED/self.mode_wavelengths[:number_of_modes] # in GHz
         diff=np.diff(freqs)
         return diff
         
@@ -287,7 +341,7 @@ class SNAP():
         '''
         if number_of_modes==None:
             number_of_modes=len(self.mode_wavelengths)
-        freqs=LIGHT_SPEED*1e3/self.mode_wavelengths[:number_of_modes] # in GHz
+        freqs=LIGHT_SPEED/self.mode_wavelengths[:number_of_modes] # in GHz
         diff=np.diff(freqs)
         if pump_mode==0:
             FSR=diff[0]
@@ -491,15 +545,15 @@ class SNAP():
             Update second axis according with first axis.
             """
             y1, y2 = ax_Wavelengths.get_ylim()
-            nY1=(y1-self.lambda_0)/wave_max*self.R_0*self.refractive_index*1e3
-            nY2=(y2-self.lambda_0)/wave_max*self.R_0*self.refractive_index*1e3
+            nY1=(y1-self.lambda_0)/wave_max*self.R_0*self.refractive_index*1e6 # nm
+            nY2=(y2-self.lambda_0)/wave_max*self.R_0*self.refractive_index*1e6
             ax_Radius.set_ylim(nY1, nY2)
             
         def _forward(x):
-            return (x-self.lambda_0)/wave_max*self.R_0*self.refractive_index*1e3
+            return (x-self.lambda_0)/wave_max*self.R_0*self.refractive_index*1e6
 
         def _backward(x):
-            return self.lambda_0 + wave_max*x/self.R_0/self.refractive_index/1e3
+            return self.lambda_0 + wave_max*x/self.R_0/self.refractive_index/1e6
     
     
         if self.need_to_update_transmission:
@@ -527,7 +581,7 @@ class SNAP():
             plt.colorbar(im,ax=ax_Wavelengths,pad=0.12,label='Transmission')
         elif scale=='log':
             plt.colorbar(im,ax=ax_Wavelengths,pad=0.12,label='Transmission,dB')                
-        ax_Wavelengths.set_xlabel(r'Position, $\mu$m')
+        ax_Wavelengths.set_xlabel('Position, mm')
         ax_Wavelengths.set_ylabel('Wavelength, nm')
         if ERV_axis:
             # ax_Radius = ax_Wavelengths.secondary_yaxis('right', functions=(_forward,_backward))
@@ -549,7 +603,7 @@ class SNAP():
         plt.clf() 
         plt.plot(self.x,self.ERV)
         plt.title('ERV')
-        plt.xlabel(r'Position, $\mu$m')
+        plt.xlabel('Position, mm')
         plt.ylabel('Variation, nm')
         return fig
         
@@ -575,10 +629,10 @@ if __name__=='__main__':
     
     N=600
     lambda_0=1000
-    R_0=100
+    R_0=0.1 # mm
     
     A=10 ## maximum cariation in nm!!
-    sigma=160
+    sigma=0.16 # mm
     p=1
     def ERV(x):
         if abs(x)<=sigma:
@@ -589,15 +643,15 @@ if __name__=='__main__':
 #            return ERV(5)-1/2*(x)**2
     
     
-    wave_min,wave_max,res=lambda_0-0.01,lambda_0*(1+A*1e-3/R_0*1.2), 1e-4
+    wave_min,wave_max,res=lambda_0-0.01,lambda_0*(1+A*1e-6/R_0*1.2), 1e-4
     
-    x=np.linspace(-1000,1000,N)
+    x=np.linspace(-1,1,N) # mm
     lambda_array=np.arange(wave_min,wave_max,res)
     
     ERV=np.array(list(map(ERV,x)))
     
     SNAP=SNAP(x,ERV,lambda_array,lambda_0=lambda_0,res_width=1e-4,R_0=R_0)
-    SNAP.set_taper_params(absS=np.sqrt(0.8),phaseS=0.0,ReD=0.00,ImD_exc=0e-3,Csquared=0.00001)
+    SNAP.set_taper_params(absS=np.sqrt(0.8),phaseS=0.0,ReD=0.00,ImD_exc=0e-3,Csquared=0.01) # 1/mm
     fig=SNAP.plot_spectrogram(plot_ERV=True,scale='log')
     # plt.xlim((-150,150))
     # SNAP.plot_ERV()

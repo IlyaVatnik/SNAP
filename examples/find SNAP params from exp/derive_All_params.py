@@ -15,12 +15,13 @@ FolderPath=''
 DataFile='Processed_spectrogram 1527_cropped_cropped.pkl'
 Total_iterations_from_ERV_to_taper=5
 max_iter=30
-x_center=507
-taper_params=(0.78,-0.5,+2e-3,4e-4,5e-4) # initial  (absS,phaseS,ReD,ImD_exc,C2)
-taper_params_bounds=((0.5,1),(-1,1),(-3e-3,3e-3),(0,1e-1),(0,1e-1)) #bounds for  (absS,phaseS,ReD,ImD_exc,C2)
+x_center=0.507 # mm
+taper_params=(0.78,-0.5,2,0.4,0.5) # initial  (absS,phaseS,ReD,ImD_exc,C2), ReD,ImD_exc,C2 in 1/mm
+taper_params_bounds=((0.5,1),(-1,1),(-3,3),(0,100),(0,100)) #bounds for  (absS,phaseS,ReD,ImD_exc,C2)
 
 SNAP_exp=SNAP_experiment.SNAP()
 SNAP_exp.load_data(FolderPath+DataFile)
+SNAP_exp.x=np.asarray(SNAP_exp.x)*1e-3 # experimental x is in mkm; SNAP_model works in mm
 SNAP_exp.plot_spectrogram()
 plt.savefig('Experimental spectrogram.png')
 lambda_0=min(SNAP_exp.wavelengths)
@@ -72,7 +73,7 @@ ind_exp=np.argmin(abs(SNAP_exp.x-x_0))
 plt.plot(SNAP_exp.wavelengths,SNAP_exp.transmission[:,ind_exp])
 plt.xlabel('Wavelength,nm')
 plt.ylabel('Transmission')
-plt.savefig('Single spectrum comparison at x={}.png'.format(x_0))
+plt.savefig('Single spectrum comparison at x={:.3f} mm.png'.format(x_0))
 #
 print('ERV_params (width_est,ERV_max,K0)=',ERV_params)
 print('absS,phaseS,ReD,ImD_exc,C2=',taper_params)
