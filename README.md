@@ -390,6 +390,9 @@ mm.save_plan_csv('plan.csv', shots, n_passes=4, z_origin_mm=25.0)
 mm.save_plan_ims('plan.ims', shots, laser_power=19, n_passes=4, z_origin_mm=25.0)
 ```
 
+Физика записи, параметры лазера и фокусировки, калибровка и допуски (мощность, фокус, паузы) — в
+[`CO2_modification.md`](CO2_modification.md).
+
 Полная постановка задачи, расчёт допусков методом Монте-Карло и отчёт — в
 `examples/Modification/making parabola/` (`README.md`, `report.md`, `run_passes.py`, `run_montecarlo.py`,
 `run_spectra.py`).
