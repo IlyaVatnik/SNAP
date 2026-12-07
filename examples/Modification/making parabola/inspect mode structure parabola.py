@@ -54,10 +54,11 @@ z_origin_mm = 0.0        # mm, stage coordinate of the parabola centre (stage po
 approach_um = 100.0      # mkm, before every pass the stage moves this far LEFT of the first shot (row with fire=0)
 plan_folder = 'plans'    # subfolder next to this script
 # ImpulseMaker file (*.ims, mode 'Point by point') with the same plan:
-laser_power = None       # value of the ImpulseMaker power box for this writing (as in its calibration, %).
-                         # None -> the .ims file is not written. Must correspond to the calibration (6.8 W)!
+laser_power = 19         # value of the ImpulseMaker power box, %. 19 % = 6.81 W in the power log
+                         # modification_response/laser_power_2021-06-13 (calibration: 6.8 W). None -> no .ims
 open_time_ms = 100       # ms, shutter open time (100 ms in the calibration)
-period_ms = 1000         # ms, shutter period per shot (open + close); the stage move time comes on top
+period_ms = 1000         # ms, shutter period per shot (open + close), as in ImpulseMaker
+stage_move_s = 0.1       # s, stage move + overhead between shots (comes on top of period_ms)
 
 # --- what really happens when writing ----------------------------------------
 shot_FWHM_real = 50.0    # mkm, real single-shot FWHM (set ≠ shot_FWHM_plan to see a width mismatch)
@@ -68,12 +69,13 @@ drift_length = 1000.0    # mkm, correlation length of that drift
 seed = 1                 # random seed (None -> new realisation every run)
 
 # --- laser power drift in time and writing in several passes -------------------
-power_drift = 0.01       # relative std of the laser power (0.01 = 1 %); 0 -> off
-power_corr_time = 600.0  # s, correlation time of the power drift (~10 min)
+power_drift = mm.LASER_POWER_STD            # relative std of the laser power: 0.005 measured at 6.8 W; 0 -> off
+power_corr_time = mm.LASER_POWER_CORR_TIME  # s, correlation time of the power fluctuations: ~60 s measured
 power_sensitivity = 35.0 # d ln(dose)/d ln(power): 1 % of power -> ~power_sensitivity % of dose.
                          # 35 from SNAP_ThermalModel (100 ms shot, N_0~39, peak ~1394 C); realistic range 25-40,
                          # to be checked experimentally (see apply_writing_errors in modification_model.py)
-shot_period = open_time_ms+period_ms        # s per shot (100 ms on + cooling + stage move)
+shot_period = period_ms / 1000 + stage_move_s  # s per shot: ImpulseMaker waits period_ms per shot (open time
+                                                # included), then moves the stage
 n_passes = 16            # the plan is written in n interleaved passes, each = whole parabola with 1/n of the dose
 pass_pos_error = 5.0     # mkm, std of a rigid shift of each pass (re-positioning of the sample between passes)
 pass_amp_error = 0.0     # relative std of the dose of each pass (e.g. transverse re-alignment in the beam)

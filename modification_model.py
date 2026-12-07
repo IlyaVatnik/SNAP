@@ -33,6 +33,12 @@ RESPONSE_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'modi
 DEFAULT_RESPONSE_FILE = os.path.join(RESPONSE_FOLDER, 'shot_response.csv')
 SHOT_FWHM = 50.0          # mkm, single-shot Gaussian modification
 SHOT_PERIOD_S = 1.1       # s per shot (100 ms on + cooling + stage move), used for time estimates
+# CO2 laser power fluctuations after warm-up (modification_response/laser_power_2021-06-13, see laser_power_stats):
+# std 0.45-0.8 % (0.45-0.5 % at 6.8 W), correlation time ~1-2 min (40-60 s at 6.8 W). First ~60 s after
+# switching on - transient up to ~10 %.
+LASER_POWER_STD = 0.005
+LASER_POWER_CORR_TIME = 60.0   # s
+LASER_POWER_FOLDER = os.path.join(RESPONSE_FOLDER, 'laser_power_2021-06-13')
 
 
 def fwhm_to_sigma(fwhm):
@@ -142,7 +148,8 @@ def writing_order(n_shots, n_passes=1):
 
 
 def apply_writing_errors(shots_z, amp_error=0.0, pos_error=0.0, drift=0.0, drift_length=1000.0,
-                         power_drift=0.0, power_corr_time=600.0, power_sensitivity=35.0, shot_period=SHOT_PERIOD_S,
+                         power_drift=0.0, power_corr_time=LASER_POWER_CORR_TIME, power_sensitivity=35.0,
+                         shot_period=SHOT_PERIOD_S,
                          n_passes=1, pass_pos_error=0.0, pass_amp_error=0.0,
                          stage_periodic_amp=0.0, stage_periodic_period=1000.0, stage_periodic_phase=None, rng=None):
     '''
@@ -154,8 +161,8 @@ def apply_writing_errors(shots_z, amp_error=0.0, pos_error=0.0, drift=0.0, drift
     Slow drift along z (not tied to time):
       drift, drift_length - relative std of the dose and its correlation length, mkm.
     Laser power drift in time:
-      power_drift       - relative std of the laser power (0.01 = 1 %);
-      power_corr_time   - its correlation time, s (Ornstein-Uhlenbeck process);
+      power_drift       - relative std of the laser power (0.01 = 1 %); measured: LASER_POWER_STD = 0.5 %;
+      power_corr_time   - its correlation time, s (Ornstein-Uhlenbeck process); measured: ~60 s;
       power_sensitivity - d ln(dose)/d ln(power). Default 35: SNAP_ThermalModel for a 100 ms shot at the power
                           reproducing the calibration (N_0~39, peak ~1394 C) gives 34-36 for dP=0.5-5 %
                           (relaxation rate ~ Arrhenius, 712 kJ/mol: +3 %/K, +1 % of power -> +14 K at the peak).
@@ -203,6 +210,37 @@ def apply_writing_errors(shots_z, amp_error=0.0, pos_error=0.0, drift=0.0, drift
     if pos_error:
         z = z + pos_error * rng.standard_normal(n)
     return z, w, t
+
+
+def laser_power_stats(fname, skip=60.0):
+    """
+    Fluctuations of the laser power from a power meter log (Thorlabs S322C csv: 4 header lines,
+    columns power [W], time [ms]). The first `skip` seconds after switching on (warm-up) are dropped.
+    Returns dict: mean power (W), relative std, peak-to-peak, correlation time at 1/e of the autocorrelation (s),
+    and the Ornstein-Uhlenbeck fit of the structure function <(dP(t+lag)-dP(t))^2> = 2 sigma^2 (1-exp(-lag/tau)) + w^2
+    (sigma, tau, w - white noise of the meter).
+    """
+    d = np.genfromtxt(fname, skip_header=4)
+    P, t = d[:, 0], d[:, 1] * 1e-3
+    on = np.where(P > 0.3 * P.max())[0]
+    m = (t > t[on[0]] + skip) & (t < t[on[-1]] - 3)
+    dt = np.median(np.diff(t[m]))
+    tg = np.arange(t[m][0], t[m][-1], dt)
+    delta = np.interp(tg, t[m], P[m])
+    mean = delta.mean()
+    delta = delta / mean - 1
+    n = len(delta)
+    dd = delta - delta.mean()
+    acf = np.correlate(dd, dd, 'full')[n - 1:] / (dd.var() * np.arange(n, 0, -1))
+    tau_e = np.argmax(acf < 1 / np.e) * dt
+    lags = np.unique(np.round(np.logspace(0, np.log10(n // 3), 60)).astype(int))
+    sf = np.array([np.mean((delta[k:] - delta[:-k]) ** 2) for k in lags])
+    ou = lambda lag, s_, tau, w: 2 * s_ ** 2 * (1 - np.exp(-lag / tau)) + w ** 2
+    (s_ou, tau_ou, w_ou), _ = curve_fit(ou, lags * dt, sf, p0=[delta.std(), 60, 1e-3],
+                                        bounds=([0, 1, 0], [1, 5000, 1]))
+    return dict(file=os.path.basename(fname), mean_W=float(mean), duration_min=float((tg[-1] - tg[0]) / 60),
+                std=float(delta.std()), peak_to_peak=float(delta.max() - delta.min()), tau_1e_s=float(tau_e),
+                ou_sigma=float(s_ou), ou_tau_s=float(tau_ou), white=float(w_ou))
 
 
 # =============================================================================

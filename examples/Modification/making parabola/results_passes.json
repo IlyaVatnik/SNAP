@@ -1,8 +1,8 @@
 {
- "power": {
-  "power_drift": 0.01,
-  "power_corr_time": 600.0,
-  "shot_period": 1.1
+ "common": {
+  "power_corr_time": 60.0,
+  "shot_period": 1.1,
+  "pass_pos_error": 5.0
  },
  "pedestal": 0.3,
  "n_samples": 30,
@@ -32,604 +32,1141 @@
  },
  "results": [
   {
-   "power_sensitivity": 5,
-   "pass_pos_error": 0.0,
+   "power_drift": 0.005,
+   "power_sensitivity": 35,
    "n_passes": 1,
-   "label": "S=5, сдвиг прохода 0 мкм",
+   "label": "σP = 0.5 %, S = 35",
+   "part": 1,
    "30": {
     "P_ok": 0.0,
     "N_ok_median": 0.0,
+    "max_dev_median": 5.8553553336338755,
     "time_per_pass_min": 12.21
    },
    "60": {
     "P_ok": 0.0,
     "N_ok_median": 0.0,
+    "max_dev_median": 5.361700002647315,
     "time_per_pass_min": 21.358333333333334
    },
    "90": {
     "P_ok": 0.0,
     "N_ok_median": 0.0,
+    "max_dev_median": 7.065995439473126,
     "time_per_pass_min": 51.59
    }
   },
   {
-   "power_sensitivity": 5,
-   "pass_pos_error": 0.0,
+   "power_drift": 0.005,
+   "power_sensitivity": 35,
    "n_passes": 2,
-   "label": "S=5, сдвиг прохода 0 мкм",
+   "label": "σP = 0.5 %, S = 35",
+   "part": 1,
    "30": {
     "P_ok": 0.0,
     "N_ok_median": 0.0,
+    "max_dev_median": 2.5102839960018173,
     "time_per_pass_min": 6.105
    },
    "60": {
     "P_ok": 0.0,
     "N_ok_median": 0.0,
+    "max_dev_median": 3.197560753285264,
     "time_per_pass_min": 10.679166666666667
    },
    "90": {
     "P_ok": 0.0,
     "N_ok_median": 0.0,
+    "max_dev_median": 4.794465964491893,
     "time_per_pass_min": 25.795
    }
   },
   {
-   "power_sensitivity": 5,
-   "pass_pos_error": 0.0,
+   "power_drift": 0.005,
+   "power_sensitivity": 35,
    "n_passes": 4,
-   "label": "S=5, сдвиг прохода 0 мкм",
+   "label": "σP = 0.5 %, S = 35",
+   "part": 1,
    "30": {
-    "P_ok": 0.3333333333333333,
-    "N_ok_median": 1.0,
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "max_dev_median": 1.2266919841058552,
     "time_per_pass_min": 3.0525
    },
    "60": {
-    "P_ok": 0.16666666666666666,
+    "P_ok": 0.0,
     "N_ok_median": 0.0,
+    "max_dev_median": 1.3267811661450346,
     "time_per_pass_min": 5.339583333333334
    },
    "90": {
-    "P_ok": 0.06666666666666667,
+    "P_ok": 0.0,
     "N_ok_median": 0.0,
+    "max_dev_median": 2.3415771669953958,
     "time_per_pass_min": 12.8975
    }
   },
   {
-   "power_sensitivity": 5,
-   "pass_pos_error": 0.0,
+   "power_drift": 0.005,
+   "power_sensitivity": 35,
    "n_passes": 8,
-   "label": "S=5, сдвиг прохода 0 мкм",
+   "label": "σP = 0.5 %, S = 35",
+   "part": 1,
    "30": {
-    "P_ok": 0.9333333333333333,
-    "N_ok_median": 68.0,
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "max_dev_median": 0.8850500535336323,
     "time_per_pass_min": 1.52625
    },
    "60": {
-    "P_ok": 0.8,
-    "N_ok_median": 88.0,
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "max_dev_median": 0.9028580512288802,
     "time_per_pass_min": 2.669791666666667
    },
    "90": {
-    "P_ok": 0.3333333333333333,
-    "N_ok_median": 2.0,
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "max_dev_median": 1.525116506149061,
     "time_per_pass_min": 6.44875
    }
   },
   {
-   "power_sensitivity": 5,
-   "pass_pos_error": 0.0,
+   "power_drift": 0.005,
+   "power_sensitivity": 35,
    "n_passes": 16,
-   "label": "S=5, сдвиг прохода 0 мкм",
+   "label": "σP = 0.5 %, S = 35",
+   "part": 1,
    "30": {
-    "P_ok": 1.0,
-    "N_ok_median": 29.0,
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "max_dev_median": 0.34900291890759644,
     "time_per_pass_min": 0.763125
    },
    "60": {
-    "P_ok": 0.9666666666666667,
-    "N_ok_median": 64.0,
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "max_dev_median": 0.4600159066806858,
     "time_per_pass_min": 1.3348958333333334
    },
    "90": {
-    "P_ok": 0.8,
-    "N_ok_median": 132.0,
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "max_dev_median": 0.7947697510761726,
     "time_per_pass_min": 3.224375
    }
   },
   {
-   "power_sensitivity": 5,
-   "pass_pos_error": 0.0,
+   "power_drift": 0.005,
+   "power_sensitivity": 35,
    "n_passes": 32,
-   "label": "S=5, сдвиг прохода 0 мкм",
+   "label": "σP = 0.5 %, S = 35",
+   "part": 1,
    "30": {
-    "P_ok": 0.03333333333333333,
-    "N_ok_median": 6.0,
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "max_dev_median": 1.3415110025477286,
     "time_per_pass_min": 0.3815625
    },
    "60": {
-    "P_ok": 1.0,
-    "N_ok_median": 19.0,
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "max_dev_median": 0.22484930353433202,
     "time_per_pass_min": 0.6674479166666667
    },
    "90": {
-    "P_ok": 1.0,
-    "N_ok_median": 78.0,
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "max_dev_median": 0.35714637261763627,
     "time_per_pass_min": 1.6121875
    }
   },
   {
-   "power_sensitivity": 5,
-   "pass_pos_error": 0.0,
+   "power_drift": 0.005,
+   "power_sensitivity": 35,
    "n_passes": 64,
-   "label": "S=5, сдвиг прохода 0 мкм",
+   "label": "σP = 0.5 %, S = 35",
+   "part": 1,
    "30": {
     "P_ok": 0.0,
     "N_ok_median": 0.0,
+    "max_dev_median": 2.8354815037261387,
     "time_per_pass_min": 0.19078125
    },
    "60": {
-    "P_ok": 0.06666666666666667,
-    "N_ok_median": 4.0,
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "max_dev_median": 1.565807805027968,
     "time_per_pass_min": 0.33372395833333335
    },
    "90": {
-    "P_ok": 1.0,
-    "N_ok_median": 23.0,
+    "P_ok": 0.06666666666666667,
+    "N_ok_median": 0.0,
+    "max_dev_median": 0.1686266631909853,
     "time_per_pass_min": 0.80609375
    }
   },
   {
-   "power_sensitivity": 5,
-   "pass_pos_error": 5.0,
+   "power_drift": 0.005,
+   "power_sensitivity": 25,
    "n_passes": 1,
-   "label": "S=5, сдвиг прохода 5 мкм",
+   "label": "σP = 0.5 %, S = 25",
+   "part": 1,
    "30": {
     "P_ok": 0.0,
     "N_ok_median": 0.0,
+    "max_dev_median": 3.8446580418385565,
     "time_per_pass_min": 12.21
    },
    "60": {
     "P_ok": 0.0,
     "N_ok_median": 0.0,
+    "max_dev_median": 3.9186496905652652,
     "time_per_pass_min": 21.358333333333334
    },
    "90": {
     "P_ok": 0.0,
     "N_ok_median": 0.0,
+    "max_dev_median": 4.124708469116336,
     "time_per_pass_min": 51.59
    }
   },
   {
-   "power_sensitivity": 5,
-   "pass_pos_error": 5.0,
+   "power_drift": 0.005,
+   "power_sensitivity": 25,
    "n_passes": 2,
-   "label": "S=5, сдвиг прохода 5 мкм",
+   "label": "σP = 0.5 %, S = 25",
+   "part": 1,
    "30": {
     "P_ok": 0.0,
     "N_ok_median": 0.0,
+    "max_dev_median": 2.1606514360949705,
     "time_per_pass_min": 6.105
    },
    "60": {
     "P_ok": 0.0,
     "N_ok_median": 0.0,
+    "max_dev_median": 2.569660296489019,
     "time_per_pass_min": 10.679166666666667
    },
    "90": {
     "P_ok": 0.0,
     "N_ok_median": 0.0,
+    "max_dev_median": 3.411081234381224,
     "time_per_pass_min": 25.795
    }
   },
   {
-   "power_sensitivity": 5,
-   "pass_pos_error": 5.0,
+   "power_drift": 0.005,
+   "power_sensitivity": 25,
    "n_passes": 4,
-   "label": "S=5, сдвиг прохода 5 мкм",
+   "label": "σP = 0.5 %, S = 25",
+   "part": 1,
    "30": {
-    "P_ok": 0.5,
-    "N_ok_median": 36.0,
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "max_dev_median": 0.8381316709564999,
     "time_per_pass_min": 3.0525
    },
    "60": {
-    "P_ok": 0.3,
-    "N_ok_median": 2.5,
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "max_dev_median": 1.010863306107543,
     "time_per_pass_min": 5.339583333333334
    },
    "90": {
-    "P_ok": 0.03333333333333333,
+    "P_ok": 0.0,
     "N_ok_median": 0.0,
+    "max_dev_median": 1.8776972423656844,
     "time_per_pass_min": 12.8975
    }
   },
   {
-   "power_sensitivity": 5,
-   "pass_pos_error": 5.0,
+   "power_drift": 0.005,
+   "power_sensitivity": 25,
    "n_passes": 8,
-   "label": "S=5, сдвиг прохода 5 мкм",
+   "label": "σP = 0.5 %, S = 25",
+   "part": 1,
    "30": {
-    "P_ok": 0.8333333333333334,
-    "N_ok_median": 67.5,
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "max_dev_median": 0.47671695691921445,
     "time_per_pass_min": 1.52625
    },
    "60": {
-    "P_ok": 0.6666666666666666,
-    "N_ok_median": 86.5,
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "max_dev_median": 0.46265186760380556,
     "time_per_pass_min": 2.669791666666667
    },
    "90": {
-    "P_ok": 0.4,
+    "P_ok": 0.0,
     "N_ok_median": 0.0,
+    "max_dev_median": 0.9892862040756476,
     "time_per_pass_min": 6.44875
    }
   },
   {
-   "power_sensitivity": 5,
-   "pass_pos_error": 5.0,
+   "power_drift": 0.005,
+   "power_sensitivity": 25,
    "n_passes": 16,
-   "label": "S=5, сдвиг прохода 5 мкм",
+   "label": "σP = 0.5 %, S = 25",
+   "part": 1,
    "30": {
-    "P_ok": 1.0,
-    "N_ok_median": 26.0,
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "max_dev_median": 0.22170629332928604,
     "time_per_pass_min": 0.763125
    },
    "60": {
-    "P_ok": 1.0,
-    "N_ok_median": 62.0,
+    "P_ok": 0.03333333333333333,
+    "N_ok_median": 0.0,
+    "max_dev_median": 0.3018247077222138,
     "time_per_pass_min": 1.3348958333333334
    },
    "90": {
-    "P_ok": 0.9333333333333333,
-    "N_ok_median": 113.0,
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "max_dev_median": 0.501717076339345,
     "time_per_pass_min": 3.224375
    }
   },
   {
-   "power_sensitivity": 5,
-   "pass_pos_error": 5.0,
+   "power_drift": 0.005,
+   "power_sensitivity": 25,
    "n_passes": 32,
-   "label": "S=5, сдвиг прохода 5 мкм",
+   "label": "σP = 0.5 %, S = 25",
+   "part": 1,
    "30": {
-    "P_ok": 0.03333333333333333,
-    "N_ok_median": 6.0,
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "max_dev_median": 1.3079073245753534,
     "time_per_pass_min": 0.3815625
    },
    "60": {
-    "P_ok": 1.0,
-    "N_ok_median": 18.0,
+    "P_ok": 0.1,
+    "N_ok_median": 2.0,
+    "max_dev_median": 0.17269678355660284,
     "time_per_pass_min": 0.6674479166666667
    },
    "90": {
-    "P_ok": 1.0,
-    "N_ok_median": 74.0,
+    "P_ok": 0.13333333333333333,
+    "N_ok_median": 0.0,
+    "max_dev_median": 0.1947770482123209,
     "time_per_pass_min": 1.6121875
    }
   },
   {
-   "power_sensitivity": 5,
-   "pass_pos_error": 5.0,
+   "power_drift": 0.005,
+   "power_sensitivity": 25,
    "n_passes": 64,
-   "label": "S=5, сдвиг прохода 5 мкм",
+   "label": "σP = 0.5 %, S = 25",
+   "part": 1,
    "30": {
     "P_ok": 0.0,
     "N_ok_median": 0.0,
+    "max_dev_median": 2.470592190084669,
     "time_per_pass_min": 0.19078125
    },
    "60": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "max_dev_median": 1.1219566956763931,
+    "time_per_pass_min": 0.33372395833333335
+   },
+   "90": {
+    "P_ok": 0.4,
+    "N_ok_median": 3.0,
+    "max_dev_median": 0.11194458367794541,
+    "time_per_pass_min": 0.80609375
+   }
+  },
+  {
+   "power_drift": 0.005,
+   "power_sensitivity": 35,
+   "pos_error": 0.5,
+   "pass_amp_error": 0.02,
+   "n_passes": 1,
+   "label": "σP = 0.5 %, S = 35, выстрел ±0.5 мкм, доза прохода ±2 %",
+   "part": 1,
+   "30": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "max_dev_median": 5.143290428250717,
+    "time_per_pass_min": 12.21
+   },
+   "60": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "max_dev_median": 5.278293235664023,
+    "time_per_pass_min": 21.358333333333334
+   },
+   "90": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "max_dev_median": 6.006034221881742,
+    "time_per_pass_min": 51.59
+   }
+  },
+  {
+   "power_drift": 0.005,
+   "power_sensitivity": 35,
+   "pos_error": 0.5,
+   "pass_amp_error": 0.02,
+   "n_passes": 2,
+   "label": "σP = 0.5 %, S = 35, выстрел ±0.5 мкм, доза прохода ±2 %",
+   "part": 1,
+   "30": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "max_dev_median": 2.9105100406838273,
+    "time_per_pass_min": 6.105
+   },
+   "60": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "max_dev_median": 3.3257005743119707,
+    "time_per_pass_min": 10.679166666666667
+   },
+   "90": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "max_dev_median": 4.098098938469775,
+    "time_per_pass_min": 25.795
+   }
+  },
+  {
+   "power_drift": 0.005,
+   "power_sensitivity": 35,
+   "pos_error": 0.5,
+   "pass_amp_error": 0.02,
+   "n_passes": 4,
+   "label": "σP = 0.5 %, S = 35, выстрел ±0.5 мкм, доза прохода ±2 %",
+   "part": 1,
+   "30": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "max_dev_median": 1.2429486552330975,
+    "time_per_pass_min": 3.0525
+   },
+   "60": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "max_dev_median": 1.7117297244937315,
+    "time_per_pass_min": 5.339583333333334
+   },
+   "90": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "max_dev_median": 2.7430728630473213,
+    "time_per_pass_min": 12.8975
+   }
+  },
+  {
+   "power_drift": 0.005,
+   "power_sensitivity": 35,
+   "pos_error": 0.5,
+   "pass_amp_error": 0.02,
+   "n_passes": 8,
+   "label": "σP = 0.5 %, S = 35, выстрел ±0.5 мкм, доза прохода ±2 %",
+   "part": 1,
+   "30": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "max_dev_median": 0.6824915952165611,
+    "time_per_pass_min": 1.52625
+   },
+   "60": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "max_dev_median": 0.8522647583352712,
+    "time_per_pass_min": 2.669791666666667
+   },
+   "90": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "max_dev_median": 1.2855841512662463,
+    "time_per_pass_min": 6.44875
+   }
+  },
+  {
+   "power_drift": 0.005,
+   "power_sensitivity": 35,
+   "pos_error": 0.5,
+   "pass_amp_error": 0.02,
+   "n_passes": 16,
+   "label": "σP = 0.5 %, S = 35, выстрел ±0.5 мкм, доза прохода ±2 %",
+   "part": 1,
+   "30": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "max_dev_median": 0.3778668105951511,
+    "time_per_pass_min": 0.763125
+   },
+   "60": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "max_dev_median": 0.52592417030246,
+    "time_per_pass_min": 1.3348958333333334
+   },
+   "90": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "max_dev_median": 0.6945831726641498,
+    "time_per_pass_min": 3.224375
+   }
+  },
+  {
+   "power_drift": 0.005,
+   "power_sensitivity": 35,
+   "pos_error": 0.5,
+   "pass_amp_error": 0.02,
+   "n_passes": 32,
+   "label": "σP = 0.5 %, S = 35, выстрел ±0.5 мкм, доза прохода ±2 %",
+   "part": 1,
+   "30": {
+    "P_ok": 0.0,
+    "N_ok_median": 1.0,
+    "max_dev_median": 1.1746957645518705,
+    "time_per_pass_min": 0.3815625
+   },
+   "60": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "max_dev_median": 0.26047446153825154,
+    "time_per_pass_min": 0.6674479166666667
+   },
+   "90": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "max_dev_median": 0.33076424713686314,
+    "time_per_pass_min": 1.6121875
+   }
+  },
+  {
+   "power_drift": 0.005,
+   "power_sensitivity": 35,
+   "pos_error": 0.5,
+   "pass_amp_error": 0.02,
+   "n_passes": 64,
+   "label": "σP = 0.5 %, S = 35, выстрел ±0.5 мкм, доза прохода ±2 %",
+   "part": 1,
+   "30": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "max_dev_median": 3.1523512108445475,
+    "time_per_pass_min": 0.19078125
+   },
+   "60": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "max_dev_median": 1.4543500713965234,
+    "time_per_pass_min": 0.33372395833333335
+   },
+   "90": {
+    "P_ok": 0.13333333333333333,
+    "N_ok_median": 0.0,
+    "max_dev_median": 0.16116542812799006,
+    "time_per_pass_min": 0.80609375
+   }
+  },
+  {
+   "power_drift": 0.002,
+   "power_sensitivity": 35,
+   "n_passes": 1,
+   "label": "σP = 0.2 %, S = 35",
+   "part": 2,
+   "30": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "max_dev_median": 1.9875446833708943,
+    "time_per_pass_min": 12.21
+   },
+   "60": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "max_dev_median": 2.0107010085581956,
+    "time_per_pass_min": 21.358333333333334
+   },
+   "90": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "max_dev_median": 2.360760983519463,
+    "time_per_pass_min": 51.59
+   }
+  },
+  {
+   "power_drift": 0.002,
+   "power_sensitivity": 35,
+   "n_passes": 4,
+   "label": "σP = 0.2 %, S = 35",
+   "part": 2,
+   "30": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "max_dev_median": 0.49573760673714173,
+    "time_per_pass_min": 3.0525
+   },
+   "60": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "max_dev_median": 0.648474216684311,
+    "time_per_pass_min": 5.339583333333334
+   },
+   "90": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "max_dev_median": 0.9111732939361697,
+    "time_per_pass_min": 12.8975
+   }
+  },
+  {
+   "power_drift": 0.002,
+   "power_sensitivity": 35,
+   "n_passes": 8,
+   "label": "σP = 0.2 %, S = 35",
+   "part": 2,
+   "30": {
+    "P_ok": 0.03333333333333333,
+    "N_ok_median": 0.0,
+    "max_dev_median": 0.2632878414782075,
+    "time_per_pass_min": 1.52625
+   },
+   "60": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "max_dev_median": 0.30312518061449134,
+    "time_per_pass_min": 2.669791666666667
+   },
+   "90": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "max_dev_median": 0.4329469316483786,
+    "time_per_pass_min": 6.44875
+   }
+  },
+  {
+   "power_drift": 0.002,
+   "power_sensitivity": 35,
+   "n_passes": 16,
+   "label": "σP = 0.2 %, S = 35",
+   "part": 2,
+   "30": {
+    "P_ok": 0.3,
+    "N_ok_median": 1.0,
+    "max_dev_median": 0.1280102228435377,
+    "time_per_pass_min": 0.763125
+   },
+   "60": {
+    "P_ok": 0.2,
+    "N_ok_median": 0.0,
+    "max_dev_median": 0.15907131233446614,
+    "time_per_pass_min": 1.3348958333333334
+   },
+   "90": {
     "P_ok": 0.06666666666666667,
+    "N_ok_median": 0.0,
+    "max_dev_median": 0.2404249845615899,
+    "time_per_pass_min": 3.224375
+   }
+  },
+  {
+   "power_drift": 0.002,
+   "power_sensitivity": 35,
+   "n_passes": 32,
+   "label": "σP = 0.2 %, S = 35",
+   "part": 2,
+   "30": {
+    "P_ok": 0.0,
     "N_ok_median": 4.0,
+    "max_dev_median": 0.9281625340227038,
+    "time_per_pass_min": 0.3815625
+   },
+   "60": {
+    "P_ok": 0.5333333333333333,
+    "N_ok_median": 15.0,
+    "max_dev_median": 0.09716268884949386,
+    "time_per_pass_min": 0.6674479166666667
+   },
+   "90": {
+    "P_ok": 0.36666666666666664,
+    "N_ok_median": 2.0,
+    "max_dev_median": 0.12187401217589566,
+    "time_per_pass_min": 1.6121875
+   }
+  },
+  {
+   "power_drift": 0.002,
+   "power_sensitivity": 35,
+   "n_passes": 64,
+   "label": "σP = 0.2 %, S = 35",
+   "part": 2,
+   "30": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "max_dev_median": 1.2875094136300806,
+    "time_per_pass_min": 0.19078125
+   },
+   "60": {
+    "P_ok": 0.03333333333333333,
+    "N_ok_median": 3.0,
+    "max_dev_median": 0.7400428097365269,
+    "time_per_pass_min": 0.33372395833333335
+   },
+   "90": {
+    "P_ok": 0.8333333333333334,
+    "N_ok_median": 21.5,
+    "max_dev_median": 0.06457055476494133,
+    "time_per_pass_min": 0.80609375
+   }
+  },
+  {
+   "power_drift": 0.001,
+   "power_sensitivity": 35,
+   "n_passes": 1,
+   "label": "σP = 0.1 %, S = 35",
+   "part": 2,
+   "30": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "max_dev_median": 0.9750360089431827,
+    "time_per_pass_min": 12.21
+   },
+   "60": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "max_dev_median": 1.2750264426576905,
+    "time_per_pass_min": 21.358333333333334
+   },
+   "90": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "max_dev_median": 1.2508997874360324,
+    "time_per_pass_min": 51.59
+   }
+  },
+  {
+   "power_drift": 0.001,
+   "power_sensitivity": 35,
+   "n_passes": 4,
+   "label": "σP = 0.1 %, S = 35",
+   "part": 2,
+   "30": {
+    "P_ok": 0.03333333333333333,
+    "N_ok_median": 0.0,
+    "max_dev_median": 0.26125846876918024,
+    "time_per_pass_min": 3.0525
+   },
+   "60": {
+    "P_ok": 0.03333333333333333,
+    "N_ok_median": 0.0,
+    "max_dev_median": 0.3521558302357638,
+    "time_per_pass_min": 5.339583333333334
+   },
+   "90": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "max_dev_median": 0.5014971196134057,
+    "time_per_pass_min": 12.8975
+   }
+  },
+  {
+   "power_drift": 0.001,
+   "power_sensitivity": 35,
+   "n_passes": 8,
+   "label": "σP = 0.1 %, S = 35",
+   "part": 2,
+   "30": {
+    "P_ok": 0.36666666666666664,
+    "N_ok_median": 1.0,
+    "max_dev_median": 0.11346793762641022,
+    "time_per_pass_min": 1.52625
+   },
+   "60": {
+    "P_ok": 0.06666666666666667,
+    "N_ok_median": 0.0,
+    "max_dev_median": 0.18239278918675456,
+    "time_per_pass_min": 2.669791666666667
+   },
+   "90": {
+    "P_ok": 0.06666666666666667,
+    "N_ok_median": 0.0,
+    "max_dev_median": 0.18353494892491862,
+    "time_per_pass_min": 6.44875
+   }
+  },
+  {
+   "power_drift": 0.001,
+   "power_sensitivity": 35,
+   "n_passes": 16,
+   "label": "σP = 0.1 %, S = 35",
+   "part": 2,
+   "30": {
+    "P_ok": 0.9333333333333333,
+    "N_ok_median": 26.5,
+    "max_dev_median": 0.06328375598726177,
+    "time_per_pass_min": 0.763125
+   },
+   "60": {
+    "P_ok": 0.5,
+    "N_ok_median": 31.5,
+    "max_dev_median": 0.0919242566160392,
+    "time_per_pass_min": 1.3348958333333334
+   },
+   "90": {
+    "P_ok": 0.3333333333333333,
+    "N_ok_median": 1.0,
+    "max_dev_median": 0.1313833217071887,
+    "time_per_pass_min": 3.224375
+   }
+  },
+  {
+   "power_drift": 0.001,
+   "power_sensitivity": 35,
+   "n_passes": 32,
+   "label": "σP = 0.1 %, S = 35",
+   "part": 2,
+   "30": {
+    "P_ok": 0.0,
+    "N_ok_median": 5.5,
+    "max_dev_median": 0.7274301659199409,
+    "time_per_pass_min": 0.3815625
+   },
+   "60": {
+    "P_ok": 0.9333333333333333,
+    "N_ok_median": 18.0,
+    "max_dev_median": 0.04985700559336692,
+    "time_per_pass_min": 0.6674479166666667
+   },
+   "90": {
+    "P_ok": 0.8,
+    "N_ok_median": 72.0,
+    "max_dev_median": 0.06733356959496933,
+    "time_per_pass_min": 1.6121875
+   }
+  },
+  {
+   "power_drift": 0.001,
+   "power_sensitivity": 35,
+   "n_passes": 64,
+   "label": "σP = 0.1 %, S = 35",
+   "part": 2,
+   "30": {
+    "P_ok": 0.0,
+    "N_ok_median": 0.0,
+    "max_dev_median": 0.8297518210601993,
+    "time_per_pass_min": 0.19078125
+   },
+   "60": {
+    "P_ok": 0.03333333333333333,
+    "N_ok_median": 4.0,
+    "max_dev_median": 0.5663763044964677,
     "time_per_pass_min": 0.33372395833333335
    },
    "90": {
     "P_ok": 1.0,
     "N_ok_median": 22.0,
+    "max_dev_median": 0.031241921656247618,
     "time_per_pass_min": 0.80609375
    }
   },
   {
-   "power_sensitivity": 10,
-   "pass_pos_error": 5.0,
+   "power_drift": 0.0005,
+   "power_sensitivity": 35,
    "n_passes": 1,
-   "label": "S=10, сдвиг прохода 5 мкм",
+   "label": "σP = 0.05 %, S = 35",
+   "part": 2,
    "30": {
     "P_ok": 0.0,
     "N_ok_median": 0.0,
+    "max_dev_median": 0.42109936237102374,
     "time_per_pass_min": 12.21
    },
    "60": {
     "P_ok": 0.0,
     "N_ok_median": 0.0,
+    "max_dev_median": 0.4369506084088547,
     "time_per_pass_min": 21.358333333333334
    },
    "90": {
     "P_ok": 0.0,
     "N_ok_median": 0.0,
+    "max_dev_median": 0.5605355370401714,
     "time_per_pass_min": 51.59
    }
   },
   {
-   "power_sensitivity": 10,
-   "pass_pos_error": 5.0,
-   "n_passes": 2,
-   "label": "S=10, сдвиг прохода 5 мкм",
-   "30": {
-    "P_ok": 0.0,
-    "N_ok_median": 0.0,
-    "time_per_pass_min": 6.105
-   },
-   "60": {
-    "P_ok": 0.0,
-    "N_ok_median": 0.0,
-    "time_per_pass_min": 10.679166666666667
-   },
-   "90": {
-    "P_ok": 0.0,
-    "N_ok_median": 0.0,
-    "time_per_pass_min": 25.795
-   }
-  },
-  {
-   "power_sensitivity": 10,
-   "pass_pos_error": 5.0,
+   "power_drift": 0.0005,
+   "power_sensitivity": 35,
    "n_passes": 4,
-   "label": "S=10, сдвиг прохода 5 мкм",
+   "label": "σP = 0.05 %, S = 35",
+   "part": 2,
    "30": {
-    "P_ok": 0.03333333333333333,
-    "N_ok_median": 0.0,
+    "P_ok": 0.36666666666666664,
+    "N_ok_median": 2.0,
+    "max_dev_median": 0.1294179009855725,
     "time_per_pass_min": 3.0525
    },
    "60": {
-    "P_ok": 0.0,
+    "P_ok": 0.1,
     "N_ok_median": 0.0,
+    "max_dev_median": 0.1856483795563691,
     "time_per_pass_min": 5.339583333333334
    },
    "90": {
     "P_ok": 0.0,
     "N_ok_median": 0.0,
+    "max_dev_median": 0.25875807105977505,
     "time_per_pass_min": 12.8975
    }
   },
   {
-   "power_sensitivity": 10,
-   "pass_pos_error": 5.0,
+   "power_drift": 0.0005,
+   "power_sensitivity": 35,
    "n_passes": 8,
-   "label": "S=10, сдвиг прохода 5 мкм",
-   "30": {
-    "P_ok": 0.3,
-    "N_ok_median": 0.0,
-    "time_per_pass_min": 1.52625
-   },
-   "60": {
-    "P_ok": 0.16666666666666666,
-    "N_ok_median": 0.0,
-    "time_per_pass_min": 2.669791666666667
-   },
-   "90": {
-    "P_ok": 0.03333333333333333,
-    "N_ok_median": 0.0,
-    "time_per_pass_min": 6.44875
-   }
-  },
-  {
-   "power_sensitivity": 10,
-   "pass_pos_error": 5.0,
-   "n_passes": 16,
-   "label": "S=10, сдвиг прохода 5 мкм",
-   "30": {
-    "P_ok": 0.6666666666666666,
-    "N_ok_median": 23.0,
-    "time_per_pass_min": 0.763125
-   },
-   "60": {
-    "P_ok": 0.6666666666666666,
-    "N_ok_median": 61.0,
-    "time_per_pass_min": 1.3348958333333334
-   },
-   "90": {
-    "P_ok": 0.26666666666666666,
-    "N_ok_median": 0.0,
-    "time_per_pass_min": 3.224375
-   }
-  },
-  {
-   "power_sensitivity": 10,
-   "pass_pos_error": 5.0,
-   "n_passes": 32,
-   "label": "S=10, сдвиг прохода 5 мкм",
-   "30": {
-    "P_ok": 0.0,
-    "N_ok_median": 4.0,
-    "time_per_pass_min": 0.3815625
-   },
-   "60": {
-    "P_ok": 0.9333333333333333,
-    "N_ok_median": 17.0,
-    "time_per_pass_min": 0.6674479166666667
-   },
-   "90": {
-    "P_ok": 1.0,
-    "N_ok_median": 73.0,
-    "time_per_pass_min": 1.6121875
-   }
-  },
-  {
-   "power_sensitivity": 10,
-   "pass_pos_error": 5.0,
-   "n_passes": 64,
-   "label": "S=10, сдвиг прохода 5 мкм",
-   "30": {
-    "P_ok": 0.0,
-    "N_ok_median": 0.0,
-    "time_per_pass_min": 0.19078125
-   },
-   "60": {
-    "P_ok": 0.0,
-    "N_ok_median": 2.0,
-    "time_per_pass_min": 0.33372395833333335
-   },
-   "90": {
-    "P_ok": 1.0,
-    "N_ok_median": 21.0,
-    "time_per_pass_min": 0.80609375
-   }
-  },
-  {
-   "power_sensitivity": 5,
-   "pass_pos_error": 5.0,
-   "pos_error": 0.5,
-   "pass_amp_error": 0.02,
-   "n_passes": 1,
-   "label": "S=5, сдвиг прохода 5 мкм, выстрел ±0.5 мкм, доза прохода ±2 %",
-   "30": {
-    "P_ok": 0.0,
-    "N_ok_median": 0.0,
-    "time_per_pass_min": 12.21
-   },
-   "60": {
-    "P_ok": 0.0,
-    "N_ok_median": 0.0,
-    "time_per_pass_min": 21.358333333333334
-   },
-   "90": {
-    "P_ok": 0.0,
-    "N_ok_median": 0.0,
-    "time_per_pass_min": 51.59
-   }
-  },
-  {
-   "power_sensitivity": 5,
-   "pass_pos_error": 5.0,
-   "pos_error": 0.5,
-   "pass_amp_error": 0.02,
-   "n_passes": 2,
-   "label": "S=5, сдвиг прохода 5 мкм, выстрел ±0.5 мкм, доза прохода ±2 %",
-   "30": {
-    "P_ok": 0.0,
-    "N_ok_median": 0.0,
-    "time_per_pass_min": 6.105
-   },
-   "60": {
-    "P_ok": 0.0,
-    "N_ok_median": 0.0,
-    "time_per_pass_min": 10.679166666666667
-   },
-   "90": {
-    "P_ok": 0.0,
-    "N_ok_median": 0.0,
-    "time_per_pass_min": 25.795
-   }
-  },
-  {
-   "power_sensitivity": 5,
-   "pass_pos_error": 5.0,
-   "pos_error": 0.5,
-   "pass_amp_error": 0.02,
-   "n_passes": 4,
-   "label": "S=5, сдвиг прохода 5 мкм, выстрел ±0.5 мкм, доза прохода ±2 %",
-   "30": {
-    "P_ok": 0.3,
-    "N_ok_median": 2.0,
-    "time_per_pass_min": 3.0525
-   },
-   "60": {
-    "P_ok": 0.3333333333333333,
-    "N_ok_median": 2.5,
-    "time_per_pass_min": 5.339583333333334
-   },
-   "90": {
-    "P_ok": 0.03333333333333333,
-    "N_ok_median": 0.0,
-    "time_per_pass_min": 12.8975
-   }
-  },
-  {
-   "power_sensitivity": 5,
-   "pass_pos_error": 5.0,
-   "pos_error": 0.5,
-   "pass_amp_error": 0.02,
-   "n_passes": 8,
-   "label": "S=5, сдвиг прохода 5 мкм, выстрел ±0.5 мкм, доза прохода ±2 %",
-   "30": {
-    "P_ok": 0.8,
-    "N_ok_median": 66.0,
-    "time_per_pass_min": 1.52625
-   },
-   "60": {
-    "P_ok": 0.6333333333333333,
-    "N_ok_median": 86.5,
-    "time_per_pass_min": 2.669791666666667
-   },
-   "90": {
-    "P_ok": 0.4,
-    "N_ok_median": 3.5,
-    "time_per_pass_min": 6.44875
-   }
-  },
-  {
-   "power_sensitivity": 5,
-   "pass_pos_error": 5.0,
-   "pos_error": 0.5,
-   "pass_amp_error": 0.02,
-   "n_passes": 16,
-   "label": "S=5, сдвиг прохода 5 мкм, выстрел ±0.5 мкм, доза прохода ±2 %",
+   "label": "σP = 0.05 %, S = 35",
+   "part": 2,
    "30": {
     "P_ok": 0.8333333333333334,
-    "N_ok_median": 25.5,
+    "N_ok_median": 67.5,
+    "max_dev_median": 0.06148403186428675,
+    "time_per_pass_min": 1.52625
+   },
+   "60": {
+    "P_ok": 0.8,
+    "N_ok_median": 88.0,
+    "max_dev_median": 0.07097654892519739,
+    "time_per_pass_min": 2.669791666666667
+   },
+   "90": {
+    "P_ok": 0.3333333333333333,
+    "N_ok_median": 0.0,
+    "max_dev_median": 0.15845115267438814,
+    "time_per_pass_min": 6.44875
+   }
+  },
+  {
+   "power_drift": 0.0005,
+   "power_sensitivity": 35,
+   "n_passes": 16,
+   "label": "σP = 0.05 %, S = 35",
+   "part": 2,
+   "30": {
+    "P_ok": 1.0,
+    "N_ok_median": 27.0,
+    "max_dev_median": 0.045651214895769954,
     "time_per_pass_min": 0.763125
    },
    "60": {
-    "P_ok": 0.9333333333333333,
+    "P_ok": 1.0,
     "N_ok_median": 62.0,
+    "max_dev_median": 0.04086252689982456,
     "time_per_pass_min": 1.3348958333333334
    },
    "90": {
-    "P_ok": 0.8666666666666667,
-    "N_ok_median": 114.0,
+    "P_ok": 0.9333333333333333,
+    "N_ok_median": 116.0,
+    "max_dev_median": 0.05601879597977838,
     "time_per_pass_min": 3.224375
    }
   },
   {
-   "power_sensitivity": 5,
-   "pass_pos_error": 5.0,
-   "pos_error": 0.5,
-   "pass_amp_error": 0.02,
+   "power_drift": 0.0005,
+   "power_sensitivity": 35,
    "n_passes": 32,
-   "label": "S=5, сдвиг прохода 5 мкм, выстрел ±0.5 мкм, доза прохода ±2 %",
+   "label": "σP = 0.05 %, S = 35",
+   "part": 2,
    "30": {
-    "P_ok": 0.03333333333333333,
+    "P_ok": 0.0,
     "N_ok_median": 6.0,
+    "max_dev_median": 0.5398554571826633,
     "time_per_pass_min": 0.3815625
    },
    "60": {
-    "P_ok": 0.9666666666666667,
-    "N_ok_median": 18.0,
+    "P_ok": 1.0,
+    "N_ok_median": 19.0,
+    "max_dev_median": 0.02865187343559228,
     "time_per_pass_min": 0.6674479166666667
    },
    "90": {
     "P_ok": 1.0,
     "N_ok_median": 73.5,
+    "max_dev_median": 0.03284927269366256,
     "time_per_pass_min": 1.6121875
    }
   },
   {
-   "power_sensitivity": 5,
-   "pass_pos_error": 5.0,
-   "pos_error": 0.5,
-   "pass_amp_error": 0.02,
+   "power_drift": 0.0005,
+   "power_sensitivity": 35,
    "n_passes": 64,
-   "label": "S=5, сдвиг прохода 5 мкм, выстрел ±0.5 мкм, доза прохода ±2 %",
+   "label": "σP = 0.05 %, S = 35",
+   "part": 2,
    "30": {
     "P_ok": 0.0,
-    "N_ok_median": 0.0,
+    "N_ok_median": 2.0,
+    "max_dev_median": 0.6065505745549065,
     "time_per_pass_min": 0.19078125
    },
    "60": {
-    "P_ok": 0.0,
+    "P_ok": 0.06666666666666667,
     "N_ok_median": 4.0,
+    "max_dev_median": 0.5243817484588362,
     "time_per_pass_min": 0.33372395833333335
    },
    "90": {
     "P_ok": 1.0,
-    "N_ok_median": 21.0,
+    "N_ok_median": 22.0,
+    "max_dev_median": 0.01745279308589598,
+    "time_per_pass_min": 0.80609375
+   }
+  },
+  {
+   "power_drift": 0.0002,
+   "power_sensitivity": 35,
+   "n_passes": 1,
+   "label": "σP = 0.02 %, S = 35",
+   "part": 2,
+   "30": {
+    "P_ok": 0.13333333333333333,
+    "N_ok_median": 0.0,
+    "max_dev_median": 0.1991658349870704,
+    "time_per_pass_min": 12.21
+   },
+   "60": {
+    "P_ok": 0.03333333333333333,
+    "N_ok_median": 0.0,
+    "max_dev_median": 0.17804977833293373,
+    "time_per_pass_min": 21.358333333333334
+   },
+   "90": {
+    "P_ok": 0.03333333333333333,
+    "N_ok_median": 0.0,
+    "max_dev_median": 0.2397586208341333,
+    "time_per_pass_min": 51.59
+   }
+  },
+  {
+   "power_drift": 0.0002,
+   "power_sensitivity": 35,
+   "n_passes": 4,
+   "label": "σP = 0.02 %, S = 35",
+   "part": 2,
+   "30": {
+    "P_ok": 0.9666666666666667,
+    "N_ok_median": 68.0,
+    "max_dev_median": 0.052609543975753126,
+    "time_per_pass_min": 3.0525
+   },
+   "60": {
+    "P_ok": 0.7666666666666667,
+    "N_ok_median": 89.0,
+    "max_dev_median": 0.07074765429327573,
+    "time_per_pass_min": 5.339583333333334
+   },
+   "90": {
+    "P_ok": 0.6333333333333333,
+    "N_ok_median": 132.5,
+    "max_dev_median": 0.08332353120204061,
+    "time_per_pass_min": 12.8975
+   }
+  },
+  {
+   "power_drift": 0.0002,
+   "power_sensitivity": 35,
+   "n_passes": 8,
+   "label": "σP = 0.02 %, S = 35",
+   "part": 2,
+   "30": {
+    "P_ok": 1.0,
+    "N_ok_median": 69.0,
+    "max_dev_median": 0.025741418843002406,
+    "time_per_pass_min": 1.52625
+   },
+   "60": {
+    "P_ok": 1.0,
+    "N_ok_median": 89.0,
+    "max_dev_median": 0.031803826277609915,
+    "time_per_pass_min": 2.669791666666667
+   },
+   "90": {
+    "P_ok": 0.8333333333333334,
+    "N_ok_median": 132.0,
+    "max_dev_median": 0.043216396362469045,
+    "time_per_pass_min": 6.44875
+   }
+  },
+  {
+   "power_drift": 0.0002,
+   "power_sensitivity": 35,
+   "n_passes": 16,
+   "label": "σP = 0.02 %, S = 35",
+   "part": 2,
+   "30": {
+    "P_ok": 1.0,
+    "N_ok_median": 27.0,
+    "max_dev_median": 0.012844311519681129,
+    "time_per_pass_min": 0.763125
+   },
+   "60": {
+    "P_ok": 1.0,
+    "N_ok_median": 62.0,
+    "max_dev_median": 0.018099174689268693,
+    "time_per_pass_min": 1.3348958333333334
+   },
+   "90": {
+    "P_ok": 1.0,
+    "N_ok_median": 115.5,
+    "max_dev_median": 0.026922974858381243,
+    "time_per_pass_min": 3.224375
+   }
+  },
+  {
+   "power_drift": 0.0002,
+   "power_sensitivity": 35,
+   "n_passes": 32,
+   "label": "σP = 0.02 %, S = 35",
+   "part": 2,
+   "30": {
+    "P_ok": 0.13333333333333333,
+    "N_ok_median": 6.5,
+    "max_dev_median": 0.4820710988715291,
+    "time_per_pass_min": 0.3815625
+   },
+   "60": {
+    "P_ok": 1.0,
+    "N_ok_median": 19.0,
+    "max_dev_median": 0.011262720567174256,
+    "time_per_pass_min": 0.6674479166666667
+   },
+   "90": {
+    "P_ok": 1.0,
+    "N_ok_median": 74.0,
+    "max_dev_median": 0.013247598893940449,
+    "time_per_pass_min": 1.6121875
+   }
+  },
+  {
+   "power_drift": 0.0002,
+   "power_sensitivity": 35,
+   "n_passes": 64,
+   "label": "σP = 0.02 %, S = 35",
+   "part": 2,
+   "30": {
+    "P_ok": 0.0,
+    "N_ok_median": 2.0,
+    "max_dev_median": 0.5495948886382394,
+    "time_per_pass_min": 0.19078125
+   },
+   "60": {
+    "P_ok": 0.13333333333333333,
+    "N_ok_median": 4.0,
+    "max_dev_median": 0.33696147535617155,
+    "time_per_pass_min": 0.33372395833333335
+   },
+   "90": {
+    "P_ok": 1.0,
+    "N_ok_median": 22.0,
+    "max_dev_median": 0.008595283886986882,
     "time_per_pass_min": 0.80609375
    }
   }
