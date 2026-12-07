@@ -70,7 +70,9 @@ seed = 1                 # random seed (None -> new realisation every run)
 # --- laser power drift in time and writing in several passes -------------------
 power_drift = 0.01       # relative std of the laser power (0.01 = 1 %); 0 -> off
 power_corr_time = 600.0  # s, correlation time of the power drift (~10 min)
-power_sensitivity = 5.0  # d ln(dose)/d ln(power): 1 % of power -> power_sensitivity % of dose (TO BE CALIBRATED)
+power_sensitivity = 35.0 # d ln(dose)/d ln(power): 1 % of power -> ~power_sensitivity % of dose.
+                         # 35 from SNAP_ThermalModel (100 ms shot, N_0~39, peak ~1394 C); realistic range 25-40,
+                         # to be checked experimentally (see apply_writing_errors in modification_model.py)
 shot_period = 1.1        # s per shot (100 ms on + cooling + stage move)
 n_passes = 16            # the plan is written in n interleaved passes, each = whole parabola with 1/n of the dose
 pass_pos_error = 5.0     # mkm, std of a rigid shift of each pass (re-positioning of the sample between passes)
