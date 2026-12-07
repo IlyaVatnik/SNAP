@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Laser power drift in time and writing in several passes.
+Example of SNAP.modification_model. Laser power drift in time and writing in several passes.
 
 The CO2 laser power drifts by ~1 % on a ~10 min time scale; the dose of a shot changes by
 power_sensitivity × (relative power change). Written in one pass (left to right), the drift turns into a
@@ -14,17 +14,20 @@ Output: results_passes.json, figures/passes.png
 """
 import json
 import os
+import sys
 import time
 import numpy as np
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 
-from shot_model import (make_grid, written_erv, solve_modes, apply_writing_errors, count_modes_in_tolerance,
-                        N_REF, R_0, LAMBDA_0, C_LIGHT)
-from write_plan import make_plan
-
 HERE = os.path.dirname(os.path.abspath(__file__))
+try:
+    from SNAP import modification_model as mm
+except ImportError:
+    sys.path.insert(0, os.path.abspath(os.path.join(HERE, '..', '..', '..')))
+    import modification_model as mm
+
 rng = np.random.default_rng(3)
 N_SAMPLES = 30
 N_WORK = 10      # criterion: modes q = 0..10 (10 FSRs) within ±10 %
@@ -39,10 +42,9 @@ SCAN = [dict(power_sensitivity=5, pass_pos_error=0.0),
 
 plans = {}
 for k, (F, l, L) in CASES.items():
-    x = make_grid(L=L, dx=5.0)
-    shots, T, info = make_plan(x, F, l, PEDESTAL)
-    n_est = info['depth_nm'] / (N_REF * R_0 * 1e3 * F / (C_LIGHT / (LAMBDA_0 * 1e-9)))
-    plans[k] = (x, shots, info, int(1.5 * n_est) + 20)
+    x = mm.make_grid(L=L, dx=5.0)
+    shots, T, info = mm.make_plan(x, F, l, PEDESTAL)
+    plans[k] = (x, shots, info)
 
 
 def label(sc):
@@ -60,12 +62,12 @@ for sc in SCAN:
     for n in PASSES:
         row = dict(sc, n_passes=n, label=label(sc))
         for k, (F, l, L) in CASES.items():
-            x, shots, info, n_modes = plans[k]
+            x, shots, info = plans[k]
             Nok = []
             for _ in range(N_SAMPLES):
-                z, w, t = apply_writing_errors(shots, n_passes=n, rng=rng, **POWER, **sc)
-                f, V = solve_modes(x, written_erv(x, z, w), n_modes)
-                Nok.append(count_modes_in_tolerance(x, f, V, (-l / 2 - 100, l / 2 + 100), F))
+                z, w, t = mm.apply_writing_errors(shots, n_passes=n, rng=rng, **POWER, **sc)
+                snap = mm.make_SNAP(x, mm.written_erv(x, z, w), R_0=62.5, n=1.444)
+                Nok.append(mm.analyse_modes(snap, (-l / 2 - 100, l / 2 + 100), F)['n_in_tolerance'])
             Nok = np.array(Nok)
             row[str(k)] = dict(P_ok=float(np.mean(Nok >= N_WORK + 1)), N_ok_median=float(np.median(Nok)),
                                time_per_pass_min=info['time_h'] * 60 / n)

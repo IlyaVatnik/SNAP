@@ -9,11 +9,15 @@ After papers
 1. Sumetsky, M. Theory of SNAP devices: basic equations and comparison with the experiment. Opt. Express 20, 22537 (2012).
 2. Vitullo, D. L. P., Zaki, S., Jones, D. E., Sumetsky, M. & Brodsky, M. Coupling between waveguides and microresonators: the local approach. Opt. Express 28, 25908 (2020).
 '''
-__version__='2.9'
-__date__='2026.12.04'
+__version__='2.10'
+__date__='2026.12.07'
+# 2.10: solve_Shrodinger uses the tridiagonal eigensolver (same results, much faster); bottleneck is optional
 
 import numpy as np
-import bottleneck as bn
+try:
+    import bottleneck as bn
+except ImportError: # bottleneck only speeds up nansum in the Green functions
+    bn=np
 from scipy import sparse
 import scipy.linalg as la
 import matplotlib.pyplot as plt
@@ -190,16 +194,20 @@ class SNAP():
         only_bound_states - keep only states with E<0 (wavelengths > lambda_0)
         Returns eigvals (ascending) and eigvecs with shape (number_of_modes, N)
         '''
-        Vmtx=np.diag(self.U)
-        Hmtx=self.Tmtx+Vmtx
-        
-        (eigvals,eigvecs)=la.eigh(Hmtx,check_finite=False) # columns have sum(v**2)=1
-        
-        eigvecs=eigvecs.T
-        
-        if only_bound_states:
-            indexes=np.where(eigvals<0)
-            eigvals,eigvecs=eigvals[indexes],eigvecs[indexes]
+        d=np.diag(self.Tmtx)+self.U
+        e=np.diag(self.Tmtx,1)
+        if np.count_nonzero(self.Tmtx)<=3*self.N-2: # Hamiltonian is tridiagonal: fast solver
+            if only_bound_states:
+                (eigvals,eigvecs)=la.eigh_tridiagonal(d,e,select='v',select_range=(-np.inf,0),check_finite=False)
+            else:
+                (eigvals,eigvecs)=la.eigh_tridiagonal(d,e,check_finite=False)
+            eigvecs=eigvecs.T # columns have sum(v**2)=1
+        else: # Tmtx was changed by the user to a non-tridiagonal matrix
+            (eigvals,eigvecs)=la.eigh(self.Tmtx+np.diag(self.U),check_finite=False)
+            eigvecs=eigvecs.T
+            if only_bound_states:
+                indexes=np.where(eigvals<0)
+                eigvals,eigvecs=eigvals[indexes],eigvecs[indexes]
         
         if normalized_on_integral:
             eigvecs=eigvecs/np.sqrt(self.dx)  #  integral (psi**2 dx) =1

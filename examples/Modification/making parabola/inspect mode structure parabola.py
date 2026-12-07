@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """
-Inspect the mode structure of a parabola written by the CO2 laser on a fiber with its own linear ERV growth.
+Example of SNAP.modification_model: inspect the mode structure of a parabola written by the CO2 laser
+on a fiber with its own linear ERV growth, and export the shot plan (csv and ImpulseMaker *.ims).
 
 ERV = (written by the shot plan, with random writing errors) + fiber tilt.
 ERV convention: delta_lambda/lambda_0 = ERV/(R_0*n), ERV in nm, x in mkm.
@@ -12,10 +13,12 @@ import sys
 import numpy as np
 import matplotlib.pyplot as plt
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # helpers of this example
-from shot_model import (SNAP_model, make_grid, written_erv, fiber_tilt, required_depth, apply_writing_errors,
-                        count_modes_in_tolerance, LAMBDA_0, R_0, N_REF, C_LIGHT)
-from write_plan import make_plan, save_plan_csv, save_plan_ims
+try:
+    from SNAP import modification_model as mm
+except ImportError:  # running from a plain checkout of the repository
+    sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..')))
+    import modification_model as mm
+C_LIGHT = mm.LIGHT_SPEED
 
 # =============================================================================
 # SETTINGS
@@ -26,6 +29,12 @@ l = 8000                 # mkm, full width of the parabola (depth follows from F
 pedestal = 0.3           # nm, uniform level under the parabola (keeps the edges smooth)
 FSR_tolerance = 0.10     # relative, for counting modes "in range"
 # examples: 30 MHz tilt-tolerant -> FSR_target=30e6, l=10000, L_sample=12000
+
+# --- fiber and shot response ------------------------------------------------------
+LAMBDA_0 = 1550.0        # nm
+R_0 = 62.5               # mkm, fiber radius
+N_REF = 1.444            # refractive index
+response_file = mm.DEFAULT_RESPONSE_FILE  # calibration dReff(N): csv in SNAP/modification_response or ImpulseMaker *.mjen
 
 # --- sample -------------------------------------------------------------------
 L_sample = 10000         # mkm, sample length (computational grid); must be > l
@@ -80,9 +89,12 @@ spectrogram_scale = 'log'
 # =============================================================================
 
 #%% plan and written ERV
-x = make_grid(L=L_sample, dx=dx)
-shots, ERV_target, info = make_plan(x, FSR_target, l, pedestal, kind=plan_kind, model=plan_model,
-                                    d=grid_step, stage_step=stage_step, fwhm=shot_FWHM_plan)
+response = mm.ShotResponse(response_file)
+print(response)
+x = mm.make_grid(L=L_sample, dx=dx)
+shots, ERV_target, info = mm.make_plan(x, FSR_target, l, pedestal, kind=plan_kind, model=plan_model,
+                                       d=grid_step, stage_step=stage_step, fwhm=shot_FWHM_plan, response=response,
+                                       n=N_REF, R_0=R_0, shot_period=shot_period)
 # The plan depends only on the target (FSR, l, pedestal, plan settings), NOT on the fiber tilt or errors:
 # tilt and errors below are used only to simulate what the written resonator will look like.
 if save_plan:
@@ -91,37 +103,37 @@ if save_plan:
     fname = os.path.join(folder, 'plan_{:.0f}MHz_l{:.1f}mm_C{:.2f}nm_{}{}_{}passes.csv'.format(
         FSR_target / 1e6, l / 1e3, pedestal, plan_kind,
         '_step{:g}um'.format(stage_step) if plan_kind == 'A' else '_grid{:g}um'.format(grid_step), n_passes))
-    save_plan_csv(fname, shots, n_passes=n_passes, z_origin_mm=z_origin_mm, shot_period=shot_period,
+    mm.save_plan_csv(fname, shots, n_passes=n_passes, z_origin_mm=z_origin_mm, shot_period=shot_period,
                   approach_um=approach_um,
                   header_info=dict(FSR_target_MHz=FSR_target / 1e6, l_um=l, pedestal_nm=pedestal,
                                    depth_nm=round(info['depth_nm'], 4), plan_kind=plan_kind,
                                    stage_step_um=stage_step, grid_step_um=grid_step, plan_model=plan_model,
                                    shot_FWHM_um=shot_FWHM_plan, n_shots=info['n_shots'],
-                                   shot_response='R_s=10.59 nm, N_0=38.9 (100 ms, 6.8 W)'))
+                                   shot_response=repr(response)))
     print('plan saved to', fname)
     if laser_power is None:
         print('laser_power is not set -> .ims file for ImpulseMaker is NOT written')
     else:
-        fname_ims = save_plan_ims(fname[:-4] + '.ims', shots, laser_power, open_time_ms, period_ms,
+        fname_ims = mm.save_plan_ims(fname[:-4] + '.ims', shots, laser_power, open_time_ms, period_ms,
                                   n_passes=n_passes, z_origin_mm=z_origin_mm, approach_um=approach_um,
                                   comment_lines=['FSR {:.0f} MHz, l = {:.0f} um, pedestal {} nm, plan {}'.format(
                                       FSR_target / 1e6, l, pedestal, plan_kind)])
         print('ImpulseMaker plan saved to', fname_ims)
 
 rng = np.random.default_rng(seed)
-z_real, weights, t_shots = apply_writing_errors(
+z_real, weights, t_shots = mm.apply_writing_errors(
     shots, amp_error=amp_error, pos_error=pos_error, drift=drift, drift_length=drift_length,
     power_drift=power_drift, power_corr_time=power_corr_time, power_sensitivity=power_sensitivity,
     shot_period=shot_period, n_passes=n_passes, pass_pos_error=pass_pos_error, pass_amp_error=pass_amp_error,
     stage_periodic_amp=stage_periodic_amp, stage_periodic_period=stage_periodic_period, rng=rng)
-ERV_written = written_erv(x, z_real, weights, model=real_model, fwhm=shot_FWHM_real)
-ERV = ERV_written + fiber_tilt(x, tilt)
+ERV_written = mm.written_erv(x, z_real, weights, model=real_model, fwhm=shot_FWHM_real, response=response)
+ERV = ERV_written + mm.fiber_tilt(x, tilt)
 
 FSR_lambda = LAMBDA_0 ** 2 * FSR_target / (C_LIGHT * 1e9)               # nm, FSR in wavelength
 dERV_FSR = N_REF * R_0 * 1e3 * FSR_lambda / LAMBDA_0                    # nm of ERV per FSR
 print('plan {}: depth={:.3f} nm, shots={}, positions={}, max shots/position={}, spacing {:.1f}..{:.1f} mkm, '
       'time={:.2f} h in {} passes ({:.1f} min per pass)'.format(
-          plan_kind, required_depth(FSR_target, l), info['n_shots'], info['n_positions'],
+          plan_kind, info['depth_nm'], info['n_shots'], info['n_positions'],
           info['max_shots_per_position'], info['min_spacing_um'], info['max_spacing_um'],
           info['n_shots'] * shot_period / 3600, n_passes, info['n_shots'] * shot_period / 60 / n_passes))
 print('FSR = {:.3f} pm in wavelength = {:.1f} pm of ERV'.format(FSR_lambda * 1e3, dERV_FSR * 1e3))
@@ -130,7 +142,7 @@ fig = plt.figure(101)  # numbers 2,3 are used by SNAP.plot_ERV and plot_spectrum
 plt.clf()
 plt.plot(x, ERV_target, '--', label='target (written part)')
 plt.plot(x, ERV_written, label='written')
-plt.plot(x, fiber_tilt(x, tilt), ':', label='fiber tilt {} nm/10 mm'.format(tilt))
+plt.plot(x, mm.fiber_tilt(x, tilt), ':', label='fiber tilt {} nm/10 mm'.format(tilt))
 plt.plot(x, ERV, 'k', label='total ERV')
 plt.xlabel(r'Position, $\mu$m')
 plt.ylabel('ERV, nm')
@@ -183,15 +195,13 @@ wave_min = LAMBDA_0 - 3 * FSR_lambda                                      # just
 wave_max = LAMBDA_0 * (1 + (ERV_max + 3 * dERV_FSR) * 1e-3 / R_0 / N_REF)  # above the top
 lambda_array = np.arange(wave_min, wave_max, FSR_lambda / points_per_FSR)
 
-model = SNAP_model.SNAP(x, ERV, lambda_array, lambda_0=LAMBDA_0, res_width=res_width, R_0=R_0,
-                        refractive_index=N_REF)
+model = mm.make_SNAP(x, ERV, lambda_array, lambda_0=LAMBDA_0, R_0=R_0, n=N_REF, res_width=res_width)
 model.set_taper_params(absS=np.sqrt(0.8), phaseS=0.0, ReD=0.00, ImD_exc=0e-3, Csquared=0.00001)
 model.find_modes()
 model.calculate_mode_lengths()
-freqs = C_LIGHT / (model.mode_wavelengths * 1e-9)  # Hz, ascending (q = 0 is the deepest mode)
-FSR = np.diff(freqs) / 1e6                         # MHz
-N_ok = count_modes_in_tolerance(x, freqs, model.mode_distribs, (-l / 2 - 100, l / 2 + 100),
-                                FSR_target, FSR_tolerance)
+analysis = mm.analyse_modes(model, (-l / 2 - 100, l / 2 + 100), FSR_target, FSR_tolerance)
+FSR = analysis['FSR_MHz']          # MHz, FSR_q = nu_(q+1) - nu_q (SNAP.get_FSR), q = 0 is the deepest mode
+N_ok = analysis['n_in_tolerance']
 centre_q0 = np.sum(x * model.mode_distribs[0] ** 2) / np.sum(model.mode_distribs[0] ** 2)
 print('bound modes: {}; consecutive modes from q=0 with FSR within ±{:.0f} %: {}'.format(
     model.mode_number, FSR_tolerance * 100, N_ok))
