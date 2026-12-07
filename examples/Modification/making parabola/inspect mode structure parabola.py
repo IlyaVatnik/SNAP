@@ -15,7 +15,7 @@ import matplotlib.pyplot as plt
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # helpers of this example
 from shot_model import (SNAP_model, make_grid, written_erv, fiber_tilt, required_depth, apply_writing_errors,
                         count_modes_in_tolerance, LAMBDA_0, R_0, N_REF, C_LIGHT)
-from write_plan import make_plan, save_plan_csv
+from write_plan import make_plan, save_plan_csv, save_plan_ims
 
 # =============================================================================
 # SETTINGS
@@ -45,6 +45,11 @@ save_plan = True         # write the plan to a csv file (ideal positions: no err
 z_origin_mm = 0.0        # mm, stage coordinate of the parabola centre (stage position = z_origin_mm + z)
 approach_um = 100.0      # mkm, before every pass the stage moves this far LEFT of the first shot (row with fire=0)
 plan_folder = 'plans'    # subfolder next to this script
+# ImpulseMaker file (*.ims, mode 'Point by point') with the same plan:
+laser_power = None       # value of the ImpulseMaker power box for this writing (as in its calibration, %).
+                         # None -> the .ims file is not written. Must correspond to the calibration (6.8 W)!
+open_time_ms = 100       # ms, shutter open time (100 ms in the calibration)
+period_ms = 1000         # ms, shutter period per shot (open + close); the stage move time comes on top
 
 # --- what really happens when writing ----------------------------------------
 real_model = 'dose'      # model of the real writing: 'dose' or 'additive'
@@ -94,6 +99,14 @@ if save_plan:
                                    shot_FWHM_um=shot_FWHM_plan, n_shots=info['n_shots'],
                                    shot_response='R_s=10.59 nm, N_0=38.9 (100 ms, 6.8 W)'))
     print('plan saved to', fname)
+    if laser_power is None:
+        print('laser_power is not set -> .ims file for ImpulseMaker is NOT written')
+    else:
+        fname_ims = save_plan_ims(fname[:-4] + '.ims', shots, laser_power, open_time_ms, period_ms,
+                                  n_passes=n_passes, z_origin_mm=z_origin_mm, approach_um=approach_um,
+                                  comment_lines=['FSR {:.0f} MHz, l = {:.0f} um, pedestal {} nm, plan {}'.format(
+                                      FSR_target / 1e6, l, pedestal, plan_kind)])
+        print('ImpulseMaker plan saved to', fname_ims)
 
 rng = np.random.default_rng(seed)
 z_real, weights, t_shots = apply_writing_errors(
