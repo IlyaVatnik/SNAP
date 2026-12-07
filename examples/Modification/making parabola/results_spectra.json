@@ -2193,16 +2193,6 @@
    "mean_FSR_MHz": 31.06373408518266,
    "max_erv_nm": 0.9237125361280296
   },
-  "30_plan-additive_real-dose": {
-   "ok": true,
-   "confined": true,
-   "max_dev": 0.035958663444034755,
-   "mean_dev": -0.03309850953519344,
-   "n_in_tolerance": 43,
-   "z_q0_mm": 0.0002761295358413207,
-   "mean_FSR_MHz": 29.007044713944197,
-   "max_erv_nm": 0.8702961149225923
-  },
   "60_plan-dose_real-additive": {
    "ok": false,
    "confined": true,
@@ -2213,16 +2203,6 @@
    "mean_FSR_MHz": 68.53724332468119,
    "max_erv_nm": 3.05212836260891
   },
-  "60_plan-additive_real-dose": {
-   "ok": false,
-   "confined": true,
-   "max_dev": 0.11379762488650158,
-   "mean_dev": -0.10933441938444355,
-   "n_in_tolerance": 0,
-   "z_q0_mm": 0.0003297347450370154,
-   "mean_FSR_MHz": 53.43993483693339,
-   "max_erv_nm": 2.395134856853204
-  },
   "90_plan-dose_real-additive": {
    "ok": false,
    "confined": true,
@@ -2232,16 +2212,6 @@
    "z_q0_mm": -0.00026309338866432343,
    "mean_FSR_MHz": 129.38658981584013,
    "max_erv_nm": 7.985512029622235
-  },
-  "90_plan-additive_real-dose": {
-   "ok": false,
-   "confined": true,
-   "max_dev": 0.2314035292818315,
-   "mean_dev": -0.22397991082915625,
-   "n_in_tolerance": 0,
-   "z_q0_mm": -0.00012376741890429344,
-   "mean_FSR_MHz": 69.84180802537594,
-   "max_erv_nm": 4.425086766144373
   }
  },
  "params": {

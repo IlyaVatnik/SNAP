@@ -46,7 +46,6 @@ plan_kind = 'A'          # 'A': one shot per position, variable spacing, positio
                          # 'B': fixed grid with spacing grid_step, integer number of shots per position
 stage_step = 0.1         # mkm, plan A: positions are rounded to this step (stage resolution)
 grid_step = 5.0          # mkm, plan B: spacing of the positions
-plan_model = 'dose'      # model used to COMPUTE the plan: 'dose' (saturation curve) or 'additive'
 shot_FWHM_plan = 50.0    # mkm, single-shot Gaussian FWHM assumed when computing the plan
 
 # --- export of the plan for writing --------------------------------------------
@@ -61,7 +60,7 @@ open_time_ms = 100       # ms, shutter open time (100 ms in the calibration)
 period_ms = 1000         # ms, shutter period per shot (open + close); the stage move time comes on top
 
 # --- what really happens when writing ----------------------------------------
-real_model = 'dose'      # model of the real writing: 'dose' or 'additive'
+real_model = 'dose'      # model of the real writing: 'dose' (as in the plan) or 'additive' (no saturation, to see a mismatch)
 shot_FWHM_real = 50.0    # mkm, real single-shot FWHM (set ≠ shot_FWHM_plan to see a width mismatch)
 amp_error = 0.0          # relative std of a single shot dose, independent shot to shot (0.01 = 1 %)
 pos_error = 0.0          # mkm, std of a single shot position (stage accuracy), independent
@@ -92,7 +91,7 @@ spectrogram_scale = 'log'
 response = mm.ShotResponse(response_file)
 print(response)
 x = mm.make_grid(L=L_sample, dx=dx)
-shots, ERV_target, info = mm.make_plan(x, FSR_target, l, pedestal, kind=plan_kind, model=plan_model,
+shots, ERV_target, info = mm.make_plan(x, FSR_target, l, pedestal, kind=plan_kind,
                                        d=grid_step, stage_step=stage_step, fwhm=shot_FWHM_plan, response=response,
                                        n=N_REF, R_0=R_0, shot_period=shot_period)
 # The plan depends only on the target (FSR, l, pedestal, plan settings), NOT on the fiber tilt or errors:
@@ -107,7 +106,7 @@ if save_plan:
                   approach_um=approach_um,
                   header_info=dict(FSR_target_MHz=FSR_target / 1e6, l_um=l, pedestal_nm=pedestal,
                                    depth_nm=round(info['depth_nm'], 4), plan_kind=plan_kind,
-                                   stage_step_um=stage_step, grid_step_um=grid_step, plan_model=plan_model,
+                                   stage_step_um=stage_step, grid_step_um=grid_step,
                                    shot_FWHM_um=shot_FWHM_plan, n_shots=info['n_shots'],
                                    shot_response=repr(response)))
     print('plan saved to', fname)

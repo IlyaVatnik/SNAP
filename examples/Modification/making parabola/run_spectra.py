@@ -4,7 +4,7 @@ Example of SNAP.modification_model, tasks 2-5 of README.md (ТЗ):
   1) analytic vs numerical FSR for an ideal parabola;
   2) shot plans (A, B) and spectra of the written profiles;
   3) fiber tilt 0..±2 nm/10 mm WITHOUT compensation; wide parabola for 30 MHz;
-  4) sensitivity to the writing model (plan with 'dose', reality 'additive').
+  4) sensitivity to the writing model (the plan is computed with 'dose', reality 'additive').
 Outputs: figures/*.png, results_spectra.json
 """
 import json
@@ -182,12 +182,12 @@ for l in [8000.0, 9000.0, 10000.0, 12000.0, 14000.0, 16000.0]:
 results['wide_30MHz'] = wide
 
 # -----------------------------------------------------------------------------
-# 4) model mismatch: plan for 'dose' model, reality 'additive' (and vice versa)
+# 4) model mismatch: plan for the 'dose' model, reality 'additive'
 # -----------------------------------------------------------------------------
 mism = {}
 for F in FSRS:
-    for plan_model, real_model in [('dose', 'additive'), ('additive', 'dose')]:
-        shots, T, info = mm.make_plan(x, F, L_BASE, PEDESTAL, model=plan_model, n=N_REF, R_0=R_0, **BASE_PLAN)
+    for plan_model, real_model in [('dose', 'additive')]:
+        shots, T, info = mm.make_plan(x, F, L_BASE, PEDESTAL, n=N_REF, R_0=R_0, **BASE_PLAN)
         W = mm.written_erv(x, shots, model=real_model)
         snap, an, st = analyse(x, W, L_BASE, F)
         st['mean_FSR_MHz'] = float(np.mean(an['FSR_MHz'][:N_WORK]))
