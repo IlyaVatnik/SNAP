@@ -2182,38 +2182,6 @@
    }
   }
  },
- "model_mismatch": {
-  "30_plan-dose_real-additive": {
-   "ok": true,
-   "confined": true,
-   "max_dev": 0.03943167584172147,
-   "mean_dev": 0.035457802839421904,
-   "n_in_tolerance": 43,
-   "z_q0_mm": -0.00017985666594155702,
-   "mean_FSR_MHz": 31.06373408518266,
-   "max_erv_nm": 0.9237125361280296
-  },
-  "60_plan-dose_real-additive": {
-   "ok": false,
-   "confined": true,
-   "max_dev": 0.15163053948587435,
-   "mean_dev": 0.1422873887446865,
-   "n_in_tolerance": 0,
-   "z_q0_mm": 0.0005855719496621106,
-   "mean_FSR_MHz": 68.53724332468119,
-   "max_erv_nm": 3.05212836260891
-  },
-  "90_plan-dose_real-additive": {
-   "ok": false,
-   "confined": true,
-   "max_dev": 0.45582453858676475,
-   "mean_dev": 0.4376287757315569,
-   "n_in_tolerance": 0,
-   "z_q0_mm": -0.00026309338866432343,
-   "mean_FSR_MHz": 129.38658981584013,
-   "max_erv_nm": 7.985512029622235
-  }
- },
  "params": {
   "response": "ShotResponse(R_s=10.59 nm, N_0=38.9, first shot 0.269 nm, fit rms 0.39 nm, file shot_response.csv)",
   "l_base_mm": 8.0,

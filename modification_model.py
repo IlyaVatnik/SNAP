@@ -4,8 +4,7 @@ Modification model: writing an ERV profile on a fiber by CO2 laser shots.
 
 - shot response: ERV after N shots into one point, saturation fit dR(N) = R_s(1 - exp(-N/N_0)),
   loaded from modification_response/*.csv or from an ImpulseMaker calibration file (*.mjen);
-- writing model: 'dose' (sum of Gaussian shots -> ERV through the saturation curve); the plan is always
-  computed with it, 'additive' (no saturation) is kept only to simulate a possible model mismatch;
+- writing model: the local dose (sum of Gaussian shots) is converted to ERV through the saturation curve;
 - writing errors: shot-to-shot dose and position, slow drift along z, laser power drift in time,
   interleaved passes with re-positioning errors, periodic stage (lead screw) error;
 - inverse problem: shot plan for a target ERV (pedestal + parabola with a given axial FSR);
@@ -55,7 +54,7 @@ class ShotResponse():
         self.N, self.dR = self.load(fname)
         (self.R_s, self.N_0), _ = curve_fit(self._sat, self.N, self.dR, p0=[max(self.dR) * 1.2, max(self.N) / 2])
         self.fit_rms = float(np.sqrt(np.mean((self._sat(self.N, self.R_s, self.N_0) - self.dR) ** 2)))
-        self.first_shot = float(self.erv_from_dose(1.0))  # nm, amplitude of the 'additive' model
+        self.first_shot = float(self.erv_from_dose(1.0))  # nm, ERV of a single shot
 
     @staticmethod
     def load(fname):
@@ -115,19 +114,13 @@ def dose_profile(x, shots_z, weights=None, fwhm=SHOT_FWHM):
     return D
 
 
-def written_erv(x, shots_z, weights=None, model='dose', fwhm=SHOT_FWHM, response=None):
+def written_erv(x, shots_z, weights=None, fwhm=SHOT_FWHM, response=None):
     '''
-    ERV (nm) written by a set of shots.
-    model='dose'     : ERV = F(sum of Gaussians), F - saturation curve of the response (baseline hypothesis);
-    model='additive' : ERV = (first shot ERV) * sum of Gaussians, no saturation.
+    ERV (nm) written by a set of shots: ERV = F(sum of Gaussians), F - saturation curve of the response.
+    weights - per-shot dose factors (writing errors), fwhm - single-shot FWHM, mkm.
     '''
     response = response or default_response()
-    D = dose_profile(x, shots_z, weights, fwhm)
-    if model == 'dose':
-        return response.erv_from_dose(D)
-    elif model == 'additive':
-        return response.first_shot * D
-    raise ValueError(model)
+    return response.erv_from_dose(dose_profile(x, shots_z, weights, fwhm))
 
 
 # =============================================================================
@@ -242,7 +235,7 @@ def fiber_tilt(x, tilt_nm_per_10mm):
 # Inverse problem: shot plan
 # =============================================================================
 def shot_density(x, erv_target, fwhm=SHOT_FWHM, response=None):
-    '''Shot density (shots per mkm) needed to write erv_target (nm) on the grid x (mkm), 'dose' model.'''
+    '''Shot density (shots per mkm) needed to write erv_target (nm) on the grid x (mkm).'''
     response = response or default_response()
     D = response.dose_from_erv(erv_target)
     return D / (np.sqrt(2 * np.pi) * fwhm_to_sigma(fwhm))
@@ -279,7 +272,7 @@ def plan_B(x, rho, d=5.0):
 def make_plan(x, FSR_Hz, l, pedestal, kind='A', d=5.0, stage_step=0.1, fwhm=SHOT_FWHM,
               response=None, n=1.444, R_0=62.5, shot_period=SHOT_PERIOD_S):
     '''
-    Shot plan for a target 'pedestal + parabola' with a given axial FSR, centred at z=0 ('dose' writing model).
+    Shot plan for a target 'pedestal + parabola' with a given axial FSR, centred at z=0.
 
     x          - uniform grid, mkm, covering the parabola (|z| <= l/2);
     FSR_Hz     - target axial FSR, Hz; with l it defines the depth (required_depth), depth ~ l^2 FSR^2;

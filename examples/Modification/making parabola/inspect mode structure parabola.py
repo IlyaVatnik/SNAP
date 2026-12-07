@@ -60,7 +60,6 @@ open_time_ms = 100       # ms, shutter open time (100 ms in the calibration)
 period_ms = 1000         # ms, shutter period per shot (open + close); the stage move time comes on top
 
 # --- what really happens when writing ----------------------------------------
-real_model = 'dose'      # model of the real writing: 'dose' (as in the plan) or 'additive' (no saturation, to see a mismatch)
 shot_FWHM_real = 50.0    # mkm, real single-shot FWHM (set ≠ shot_FWHM_plan to see a width mismatch)
 amp_error = 0.0          # relative std of a single shot dose, independent shot to shot (0.01 = 1 %)
 pos_error = 0.0          # mkm, std of a single shot position (stage accuracy), independent
@@ -125,7 +124,7 @@ z_real, weights, t_shots = mm.apply_writing_errors(
     power_drift=power_drift, power_corr_time=power_corr_time, power_sensitivity=power_sensitivity,
     shot_period=shot_period, n_passes=n_passes, pass_pos_error=pass_pos_error, pass_amp_error=pass_amp_error,
     stage_periodic_amp=stage_periodic_amp, stage_periodic_period=stage_periodic_period, rng=rng)
-ERV_written = mm.written_erv(x, z_real, weights, model=real_model, fwhm=shot_FWHM_real, response=response)
+ERV_written = mm.written_erv(x, z_real, weights, fwhm=shot_FWHM_real, response=response)
 ERV = ERV_written + mm.fiber_tilt(x, tilt)
 
 FSR_lambda = LAMBDA_0 ** 2 * FSR_target / (C_LIGHT * 1e9)               # nm, FSR in wavelength
