@@ -15,6 +15,8 @@ import numpy as np
 import matplotlib.pyplot as plt
 import time
 
+t_start=time.time()
+
 
 r_out=0.0625 # mm
 r_in=0 # mm
@@ -35,10 +37,12 @@ ERV_0_init=[0,0]
 L=50
 
 '''
-make noneven x grid
-by adding few points to the 
+make noneven x grid:
+step mode_resolution_x inside the ERV region, growing geometrically (x1.05 per node) up to 0.2 mm far from it.
+~6 thousand nodes instead of 50 thousand for the even grid, with the same result
 '''
-x,x_ERV,ERV_0=SNAP_ThermalModel.make_uneven_grids(-L, L, x_ERV_init,ERV_0_init,mode_resolution_x,thermal_x_step)
+x,x_ERV,ERV_0=SNAP_ThermalModel.make_graded_grids(-L, L, x_ERV_init,ERV_0_init,mode_resolution_x,max_step=0.2,growth=1.05)
+# x,x_ERV,ERV_0=SNAP_ThermalModel.make_uneven_grids(-L, L, x_ERV_init,ERV_0_init,mode_resolution_x,thermal_x_step)
 T_0=np.ones(len(x))*20
 
 laser_initial_spot_radius=3.5/2 #mm, waist right out of the laser. Beam specification measured at 1/e^2
@@ -57,7 +61,10 @@ z_R=alpha**2*z_R_0
 laser_spot_radius_z=alpha*laser_initial_spot_radius # mm, radius of the waist at the focus
 
 
-model=SNAP_ThermalModel.SNAP_ThermalModel(x,T_0,T_bound=T_0[0],r_out=r_out, r_in=r_in, absorption=0,medium_name='fused_silica')
+# temperature_dependent_properties=True: Cp(T) and k(T) of fused silica from media_params/fused_silica.py
+# emissivity: grey-body coefficient for the radiative losses (number or function of T in C); None - value from the material file (0.92)
+model=SNAP_ThermalModel.SNAP_ThermalModel(x,T_0,T_bound=T_0[0],r_out=r_out, r_in=r_in, absorption=0,medium_name='fused_silica',
+                                          emissivity=None, temperature_dependent_properties=True)
 ### 
     
     
@@ -85,12 +92,15 @@ ax1.plot(model.times,laser_powers)
 ax1.set_ylabel('laser power, W')
 ax2.plot(model.times,np.max(model.T_dynamics,1),color='red')
 ax2.set_ylabel('Temperature at max, C')
-ax3.plot(model.times,ERV_dynamics[:,len(model.x)//2],color='green')
+i_center=np.argmin(abs(model.x)) # the grid may be uneven, so take the node nearest to x=0
+ax3.plot(model.times,ERV_dynamics[:,i_center],color='green')
 ax3.set_ylabel('ERV introduced, nm')
 ax3.set_xlabel('Time, s')
 
+steps_per_period=int(round(period/t_step))
+ind_after_shots=np.arange(1,N_shots+1)*steps_per_period-1 # last time step of each period, i.e. right before the next shot
 plt.figure()
-plt.plot(np.arange(N_shots),ERV_dynamics[::int(len(times)/N_shots)+1,len(model.x)//2])
+plt.plot(np.arange(1,N_shots+1),ERV_dynamics[ind_after_shots,i_center])
 plt.xlabel('Shot number')
 plt.ylabel('ERV introduced, nm')
-
+print('total time {:.1f} s'.format(time.time()-t_start))

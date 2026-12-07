@@ -34,10 +34,69 @@ def viscosity_v1(T):
 
 
 '''
- R. H. Doremus, "Viscosity of silica," J. Appl. Phys. 92, 7619–7629 (2002)., eq 2, for 1000-1400 celcium
+ R. H. Doremus, "Viscosity of silica," J. Appl. Phys. 92, 7619–7629 (2002).
+ eta = 3.8e-13*exp(712 kJ/mol / RT) Pa*s, T in KELVIN, for 1100-1400 C;
+ above 1400 C the activation energy is lower, 515 kJ/mol (the curve is continued continuously from 1400 C).
+ Check: eta=1e12 Pa*s (annealing point) at 1251 C, literature 1140-1215 C.
 '''
-def viscosity(T): # R. H. Doremus, "Viscosity of silica," J. Appl. Phys. 92, 7619–7629 (2002)., eq 2, for 1000-1400 celcium
-    return 3.8*1e-13*np.exp(712000/R/(T))
+Q_low=712000 # J/mol, below T_viscosity_break
+Q_high=515000 # J/mol, above T_viscosity_break
+T_viscosity_break=1400 # C
+
+def viscosity(T):
+    '''
+    T in C, returns Pa*s
+    '''
+    T_K=np.asarray(T,dtype=np.float64)+273.15
+    T_b=T_viscosity_break+273.15
+    with np.errstate(over='ignore'):
+        eta_low=3.8e-13*np.exp(Q_low/R/T_K)
+        eta_high=3.8e-13*np.exp(Q_low/R/T_b)*np.exp(Q_high/R*(1/T_K-1/T_b))
+    return np.where(T_K<T_b,eta_low,eta_high)
+
+def viscosity_celsius_legacy(T):
+    '''
+    version used before 2026.12.07: Doremus formula with T substituted in C (instead of K).
+    Equivalent to the material being 273 K colder. Kept only to reproduce old results.
+    '''
+    with np.errstate(over='ignore'):
+        return 3.8*1e-13*np.exp(712000/R/(T))
+
+
+'''
+Temperature dependent properties (used by SNAP_ThermalModel if temperature_dependent_properties=True)
+'''
+def specific_heat_capacity_T(T):
+    '''
+    T in C, returns J/kg/K.
+    Polynomial for silica glass (T in K) valid up to ~1500 K: 738 J/kg/K at 300 K, 1172 at 1000 K, 1259 at 1500 K
+    (cf. NIST-JANAF SiO2: 74.0 J/mol/K = 1231 J/kg/K at 1500 K). Above 1500 K it is kept constant
+    (the polynomial diverges there).
+    '''
+    T_K=np.clip(np.asarray(T,dtype=np.float64)+273.15,273.15,1500.0)
+    return -120+4.56*T_K-(7.38e-3)*T_K**2+(6.59e-6)*T_K**3-(3.05e-9)*T_K**4+(5.72e-13)*T_K**5
+
+def thermal_conductivity_T(T):
+    '''
+    T in C, returns W/mm/K.
+    k = density*Cp(T)*D(T); thermal diffusivity D goes linearly from 8.5e-7 m^2/s at 300 K
+    (gives k=1.38 W/m/K) to 7e-7 m^2/s at 1500 K and stays constant above
+    (Yang et al., J. Appl. Phys. 106, 103106 (2009): D~7e-7 m^2/s and k~2 W/m/K up to 2000 K,
+    radiative transport inside the glass is negligible). Gives k=1.94 W/m/K above 1500 K.
+    '''
+    T_K=np.clip(np.asarray(T,dtype=np.float64)+273.15,300.0,1500.0)
+    D=(8.5e-7+(7e-7-8.5e-7)*(T_K-300)/1200)*1e6 # mm^2/s
+    return density*specific_heat_capacity_T(T)*D
+
+
+'''
+Emissivity (grey-body coefficient) of the fiber surface for the radiative losses.
+Either a number or a function of T (in C).
+0.92 is the value used before (bulk silica in the far IR). Note that silica is transparent below ~4 um,
+where the thermal radiation at 1000-2000 C mostly is, so for thin fibers the effective total
+emissivity at high temperatures can be much lower (e.g. ~0.26 for 1 mm silica wall at 1300 K).
+'''
+emissivity=0.92
 
 # 3.8共10兲⫺13 exp共712 000/RT兲, #
     

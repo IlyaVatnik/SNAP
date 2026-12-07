@@ -6,8 +6,8 @@ Created on Tue Apr 11 16:47:39 2023
 """
 
 
-__date__='2026.09.23'
-__version__='1.7'
+__date__='2026.12.07'
+__version__='1.8'
 
 import numpy as np
 from numba import njit
@@ -30,7 +30,8 @@ import pickle
 pathname=os.path.dirname(__file__)
 EPSILON_0=8.85418781762039e-15 # F/mm, dielectric constant
 LIGHT_SPEED=3e11 #mm/s, speed of light
-SIGMA=0.92*5.6e-8*1e-6 #W/mm**2/K**4 Stephan-Boltzman constant
+SIGMA_SB=5.670374e-8*1e-6 #W/mm**2/K**4 Stefan-Boltzmann constant
+SIGMA=0.92*SIGMA_SB # kept for backward compatibility; emissivity is now a parameter (see SNAP_ThermalModel.__init__)
 LASER_INITIAL_SPOT_RADIUS=3.5/2
 
 
@@ -70,6 +71,38 @@ def make_uneven_grids(x_min,x_max,x_ERV_init,ERV_0_init,mode_resolution_x,therma
     
     return x, x_ERV, ERV_0
 
+def make_graded_grids(x_min,x_max,x_ERV_init,ERV_0_init,mode_resolution_x,max_step=0.2,growth=1.05):
+    '''
+    Same as make_uneven_grids, but outside the ERV region the thermal grid is not uniform:
+    the step grows geometrically (by factor "growth" per node) from mode_resolution_x up to max_step.
+    Far from the heated region the temperature is smooth, so a coarse step there does not
+    change the result, while the number of nodes (and the calculation time) drops many times.
+
+    mode_resolution_x - step inside the ERV region (the same as for the modes), mm
+    max_step          - maximal step of the thermal grid far from the ERV region, mm
+    growth            - ratio of neighbouring steps (1.02..1.1 is safe for the 2nd order scheme)
+    '''
+    x_ERV=np.arange(min(x_ERV_init)-0.3,max(x_ERV_init)+0.3,mode_resolution_x)
+    ERV_0=np.interp(x_ERV, x_ERV_init, ERV_0_init)
+
+    def side(start,end,direction):
+        pts=[]
+        h=mode_resolution_x
+        p=start
+        while True:
+            h=min(h*growth,max_step)
+            p=p+direction*h
+            if direction*(end-p)<=0.5*h: # do not leave a tiny last cell
+                pts.append(end)
+                break
+            pts.append(p)
+        return np.array(pts)
+
+    left=side(x_ERV[0],x_min,-1)[::-1] if x_min<x_ERV[0] else np.array([])
+    right=side(x_ERV[-1],x_max,+1) if x_max>x_ERV[-1] else np.array([])
+    x=np.concatenate((left,x_ERV,right))
+    return x, x_ERV, ERV_0
+
 def make_even_grids(x_min,x_max,x_ERV_init,ERV_0_init,ERV_x_step,thermal_x_step):
     x_ERV=np.arange(min(x_ERV_init)-0.3,max(x_ERV_init)+0.3,ERV_x_step)
     ERV_0=np.interp(x_ERV, x_ERV_init, ERV_0_init)
@@ -106,7 +139,9 @@ class SNAP_ThermalModel():
                  T_bound=20,
                  absorption=None, # 1/mm
                  boundary_left='dirichlet',
-                 boundary_right='dirichlet'):
+                 boundary_right='dirichlet',
+                 emissivity=None,
+                 temperature_dependent_properties=True):
         '''
         Одномерная тепловая модель SNAP-микрорезонатора (волокна).
 
@@ -124,6 +159,11 @@ class SNAP_ThermalModel():
                           Если None, берётся объёмное поглощение материала из media_params.
         boundary_left   - тип ГУ на левом конце: 'dirichlet' (фикс. T_bound) или 'neumann' (нулевой поток dT/dx=0).
         boundary_right  - тип ГУ на правом конце: 'dirichlet' или 'neumann'.
+        emissivity      - коэффициент серости поверхности для радиационных потерь: число или функция T (в °C).
+                          Если None, берётся medium.emissivity (если его нет в файле материала, 0.92).
+        temperature_dependent_properties - учитывать зависимость теплоёмкости и теплопроводности от
+                          температуры, если в файле материала есть функции specific_heat_capacity_T(T) и
+                          thermal_conductivity_T(T) (T в °C). Иначе используются постоянные значения.
         '''
         
         self.x=x
@@ -148,7 +188,15 @@ class SNAP_ThermalModel():
         
         self.beta=self.medium.thermal_conductivity/self.medium.specific_heat_capacity/self.medium.density
         self.gamma=self.medium.heat_exchange/self.medium.specific_heat_capacity/self.medium.density*2*r_out/(r_out**2-r_in**2)
-        self.delta=SIGMA/self.medium.specific_heat_capacity/self.medium.density*2*r_out/(r_out**2-r_in**2)    
+        if emissivity is None:
+            emissivity=getattr(self.medium,'emissivity',0.92)
+        self.emissivity=emissivity
+        # radiative losses coefficient without emissivity; delta=delta_black*emissivity
+        self.delta_black=SIGMA_SB/self.medium.specific_heat_capacity/self.medium.density*2*r_out/(r_out**2-r_in**2)
+        self.delta=self.delta_black*emissivity if not callable(emissivity) else None
+
+        self.temperature_dependent_properties=bool(temperature_dependent_properties) and \
+            hasattr(self.medium,'specific_heat_capacity_T') and hasattr(self.medium,'thermal_conductivity_T')
             
         if absorption is None: # if no absorption specified, take the volumetric absorption of the material
             modal_heat_const=EPSILON_0*self.medium.refractive_index*LIGHT_SPEED*self.medium.absorption/2
@@ -211,30 +259,31 @@ class SNAP_ThermalModel():
         '''
         estimating ERV appearing during the whole process of heating
        
-        Fast and correct vectorized version for estimating ERV.
+        Vectorized version: relaxation is computed only for the nodes that ever were hotter
+        than T_annealing-200 (elsewhere ERV stays zero), and at once for all time steps:
+        DefectsStrength(t_k) = exp( -sum_{i<=k} dt_i/t_relaxation(T_i) ).
         '''
-        DefectsStrength = np.ones(len(self.x), dtype=np.float32)
+        T_threshold = self.medium.T_annealing - 200
         ERV_dynamics = np.zeros((len(self.times), len(self.x)), dtype=np.float32)
-        
-        # Precompute all dt values (times[ii+1] - times[ii] for ii in 0...N-2)
-        dt_all = np.diff(self.times)  # length is len(times)-1
-        
-        for ii in range(len(self.times)-1):  # ii ranges from 0 to len(times)-2
-            T = self.T_dynamics[ii+1]  # matches original: T_dynamics[1:] starts at index 1
-            
-            # Vectorized computation
-            t_relaxation = self.medium.viscosity(T) / self.medium.Young_modulus
-            exp_factor = np.exp(-dt_all[ii] / t_relaxation)
-            
-            mask = T > (self.medium.T_annealing - 200)
-            DefectsStrength *= np.where(mask, exp_factor, 1.0)
-            
-            # ERV_dynamics[ii+1] because we're processing step ii but storing in ii+1
-            ERV_dynamics[ii+1] = ((1.0 - DefectsStrength) * 
-                                 self.medium.maximum_ERV_per_square_mm * 
-                                 np.pi * self.r**2)
-        
-        final_ERV = (1.0 - DefectsStrength) * self.medium.maximum_ERV_per_square_mm * np.pi * self.r**2
+        final_ERV = np.zeros(len(self.x), dtype=np.float32)
+        if len(self.times) < 2:
+            return final_ERV, ERV_dynamics
+
+        T_dyn = self.T_dynamics[1:]  # step ii uses T at ii+1 and dt=times[ii+1]-times[ii]
+        hot = np.nonzero(T_dyn.max(axis=0) > T_threshold)[0]
+        if hot.size == 0:
+            return final_ERV, ERV_dynamics
+
+        T_hot = np.asarray(T_dyn[:, hot], dtype=np.float64)
+        dt_all = np.diff(self.times)[:, None]
+        with np.errstate(over='ignore', divide='ignore'):
+            t_relaxation = self.medium.viscosity(T_hot) / self.medium.Young_modulus
+            log_strength = np.where(T_hot > T_threshold, -dt_all / t_relaxation, 0.0)
+        DefectsStrength = np.exp(np.cumsum(log_strength, axis=0))
+
+        ERV_max = self.medium.maximum_ERV_per_square_mm * np.pi * self.r**2
+        ERV_dynamics[1:, hot] = (1.0 - DefectsStrength) * ERV_max
+        final_ERV[hot] = ERV_dynamics[-1, hot]
         return final_ERV, ERV_dynamics
 
 
@@ -251,9 +300,12 @@ class SNAP_ThermalModel():
         self.intristic_losses=intristic_losses # in 1/s
         
         dx=self.x_ERV[1]-self.x_ERV[0]
-        N=np.size(self.x_ERV)-1
-        self.Tmtx=-1/dx**2*sparse.diags([-2*np.ones(N+1),np.ones(N+1)[1:],np.ones(N+1)[1:]],[0,-1,1]).toarray()
-                
+        N=np.size(self.x_ERV)
+        # kinetic operator -d2/dx2 is tridiagonal: keep only its diagonals (dense matrix is built on demand, see Tmtx)
+        self._T_diag=np.full(N,2/dx**2)
+        self._T_offdiag=np.full(N-1,-1/dx**2)
+        self.__dict__.pop('Tmtx',None)
+
         self.refractive_index =1.44
         self.k0=2*np.pi*self.refractive_index/(lambda_0*1e-6) # in 1/mm
         
@@ -381,10 +433,200 @@ class SNAP_ThermalModel():
         
         
     
-    # @jit(nopython=False)
+    def _get_CN_operator(self,dt):
+        '''
+        Crank-Nicolson operators for time step dt (cached: they depend only on dt and the grid).
+        Second-order three-point approximation of d2T/dx2 on an uneven grid:
+            2/(h_a+h_b) * [ (T_{j+1}-T_j)/h_a - (T_j-T_{j-1})/h_b ]
+        (for an even grid it coincides with the previous scheme).
+        The implicit tridiagonal matrix is LU-factorized once (LAPACK dgttrf),
+        then every time step costs one dgttrs call.
+        '''
+        key=(float(dt),self.N_x,self.boundary_left,self.boundary_right,float(self.beta))
+        cache=getattr(self,'_CN_cache',None)
+        if cache is not None and cache[0]==key:
+            return cache[1]
+        from scipy.linalg import lapack
+        x=np.asarray(self.x,dtype=np.float64)
+        N=self.N_x
+        h_a=x[2:]-x[1:-1] # x[j+1]-x[j]
+        h_b=x[1:-1]-x[:-2] # x[j]-x[j-1]
+        r=self.beta*dt
+        k_up=2*r/(h_a*(h_a+h_b))   # coefficient at T_{j+1}
+        k_lo=2*r/(h_b*(h_a+h_b))   # coefficient at T_{j-1}
+        k_c=2*r/(h_a*h_b)          # = k_up+k_lo
+
+        # implicit matrix: lower (dl), main (d), upper (du) diagonals
+        d=np.ones(N); du=np.zeros(N-1); dl=np.zeros(N-1)
+        d[1:-1]=1+0.5*k_c; du[1:]=-0.5*k_up; dl[:-1]=-0.5*k_lo
+        # explicit operator
+        e_d=np.zeros(N); e_up=np.zeros(N-1); e_lo=np.zeros(N-1)
+        e_d[1:-1]=1-0.5*k_c; e_up[1:]=0.5*k_up; e_lo[:-1]=0.5*k_lo
+
+        if self.boundary_left==1:
+            h_left=x[1]-x[0]
+            coef_left=r/(h_left*h_left)
+            d[0]=1.0+coef_left; du[0]=-coef_left
+            e_d[0]=1.0-coef_left; e_up[0]=coef_left
+        if self.boundary_right==1:
+            h_right=x[-1]-x[-2]
+            coef_right=r/(h_right*h_right)
+            d[-1]=1.0+coef_right; dl[-1]=-coef_right
+            e_d[-1]=1.0-coef_right; e_lo[-1]=coef_right
+
+        dl_f,d_f,du_f,du2_f,ipiv,info=lapack.dgttrf(dl,d,du)
+        if info!=0:
+            raise np.linalg.LinAlgError('dgttrf failed, info={}'.format(info))
+        op=dict(lu=(dl_f,d_f,du_f,du2_f,ipiv),e_d=e_d,e_up=e_up,e_lo=e_lo)
+        self._CN_cache=(key,op)
+        return op
+
     def solve_temper_model_with_source(self,dt:float,t_max:float,T:np.array,source:np.array):
+        '''
+        Integrates the heat equation over the interval t_max with the (constant) source,
+        using an integer number of Crank-Nicolson steps: n=round(t_max/dt), step=t_max/n.
+        (Previously steps of dt were made "while t<t_max", which, due to rounding of floats,
+        sometimes made one extra step, i.e. integrated longer than t_max.)
+
+        made by Arkady
+        refactored by Ilya
+        '''
+        n_steps=max(1,int(round(t_max/dt)))
+        dt=t_max/n_steps
+        if self.temperature_dependent_properties or callable(self.emissivity):
+            return self._solve_temper_variable_properties(dt,n_steps,T,source)
+        op=self._get_CN_operator(dt)
+        dl_f,d_f,du_f,du2_f,ipiv=op['lu']
+        e_d,e_up,e_lo=op['e_d'],op['e_up'],op['e_lo']
+        from scipy.linalg.lapack import dgttrs
+
+        T=np.array(T,dtype=np.float64)
+        source=np.asarray(source,dtype=np.float64)
+        T_b=float(self.T_bound)
+        T_b4=(T_b+273.0)**4
+        gamma=self.gamma_array if self.active_cooling else self.gamma
+        delta=self.delta_black*self.emissivity
+        dirichlet_left=self.boundary_left==0
+        dirichlet_right=self.boundary_right==0
+
+        for _ in range(n_steps):
+            # explicit part: (1 - A/2) T + dt*(source - radiation - convection)
+            rad=T+273.0
+            rad*=rad
+            rad*=rad
+            rad-=T_b4
+            rhs=source-delta*rad-gamma*(T-T_b)
+            rhs*=dt
+            rhs+=e_d*T
+            rhs[:-1]+=e_up*T[1:]
+            rhs[1:]+=e_lo*T[:-1]
+            if dirichlet_left:
+                rhs[0]=T_b
+            if dirichlet_right:
+                rhs[-1]=T_b
+            T,info=dgttrs(dl_f,d_f,du_f,du2_f,ipiv,rhs)
+        return T
+
+    def _lookup_properties(self,T):
+        '''
+        Cp0/Cp(T) and k(T)/k0, linearly interpolated from tables with 1 K step
+        (much faster than evaluating the material functions at every node and step)
+        '''
+        tables=getattr(self,'_property_tables',None)
+        if tables is None:
+            T_tab=np.arange(-100.0,5001.0,1.0)
+            s_tab=self.medium.specific_heat_capacity/self.medium.specific_heat_capacity_T(T_tab)
+            k_tab=self.medium.thermal_conductivity_T(T_tab)/self.medium.thermal_conductivity
+            tables=(T_tab[0],s_tab,k_tab)
+            self._property_tables=tables
+        T_0,s_tab,k_tab=tables
+        u=np.clip(T-T_0,0.0,len(s_tab)-1.000001)
+        i=u.astype(np.intp)
+        w=u-i
+        s=s_tab[i]+w*(s_tab[i+1]-s_tab[i])
+        kappa=k_tab[i]+w*(k_tab[i+1]-k_tab[i])
+        return s,kappa
+
+    def _solve_temper_variable_properties(self,dt,n_steps,T,source):
+        '''
+        Crank-Nicolson steps for  rho*Cp(T) dT/dt = d/dx( k(T) dT/dx ) + Q - losses,
+        with Cp(T), k(T) and emissivity(T) taken at the beginning of each step (lagged coefficients,
+        error O(dt)). Conservative scheme: k at the half-nodes is the mean of the neighbouring nodes.
+        All the constants of the model (beta, gamma, delta, theta, zeta) are defined with the
+        room-temperature Cp and k, so here they are rescaled by Cp0/Cp(T) and k(T)/k0.
+        '''
+        from scipy.linalg import lapack
+        x=np.asarray(self.x,dtype=np.float64)
+        N=self.N_x
+        h_a=x[2:]-x[1:-1]
+        h_b=x[1:-1]-x[:-2]
+        h_sum=h_a+h_b
+        h_left=x[1]-x[0]
+        h_right=x[-1]-x[-2]
+
+        r=self.beta*dt
+        T=np.array(T,dtype=np.float64)
+        source=np.asarray(source,dtype=np.float64)
+        T_b=float(self.T_bound)
+        T_b4=(T_b+273.0)**4
+        gamma=self.gamma_array if self.active_cooling else self.gamma
+        neumann_left=self.boundary_left==1
+        neumann_right=self.boundary_right==1
+
+        d=np.empty(N); du=np.zeros(N-1); dl=np.zeros(N-1)
+        e_d=np.empty(N); e_up=np.zeros(N-1); e_lo=np.zeros(N-1)
+
+        for _ in range(n_steps):
+            if self.temperature_dependent_properties:
+                s,kappa=self._lookup_properties(T)  # Cp0/Cp(T) and k(T)/k0 at the nodes
+                k_half=0.5*(kappa[1:]+kappa[:-1])   # k at x_{j+1/2}
+            else:
+                s=np.ones(N)
+                k_half=np.ones(N-1)
+            if callable(self.emissivity):
+                delta=self.delta_black*self.emissivity(T)
+            else:
+                delta=self.delta_black*self.emissivity
+
+            k_up=2*r*s[1:-1]*k_half[1:]/(h_a*h_sum)
+            k_lo=2*r*s[1:-1]*k_half[:-1]/(h_b*h_sum)
+            k_c=k_up+k_lo
+            d[1:-1]=1+0.5*k_c; du[1:]=-0.5*k_up; dl[:-1]=-0.5*k_lo
+            e_d[1:-1]=1-0.5*k_c; e_up[1:]=0.5*k_up; e_lo[:-1]=0.5*k_lo
+            if neumann_left:
+                coef=r*s[0]*k_half[0]/(h_left*h_left)
+                d[0]=1.0+coef; du[0]=-coef; e_d[0]=1.0-coef; e_up[0]=coef
+            else:
+                d[0]=1.0; du[0]=0.0; e_d[0]=0.0; e_up[0]=0.0
+            if neumann_right:
+                coef=r*s[-1]*k_half[-1]/(h_right*h_right)
+                d[-1]=1.0+coef; dl[-1]=-coef; e_d[-1]=1.0-coef; e_lo[-1]=coef
+            else:
+                d[-1]=1.0; dl[-1]=0.0; e_d[-1]=0.0; e_lo[-1]=0.0
+
+            rad=T+273.0
+            rad*=rad
+            rad*=rad
+            rad-=T_b4
+            rhs=s*(source-delta*rad-gamma*(T-T_b))
+            rhs*=dt
+            rhs+=e_d*T
+            rhs[:-1]+=e_up*T[1:]
+            rhs[1:]+=e_lo*T[:-1]
+            if not neumann_left:
+                rhs[0]=T_b
+            if not neumann_right:
+                rhs[-1]=T_b
+            _,_,_,T,info=lapack.dgtsv(dl,d,du,rhs)
+            if info!=0:
+                raise np.linalg.LinAlgError('dgtsv failed, info={}'.format(info))
+        return T
+
+    # @jit(nopython=False)
+    def solve_temper_model_with_source_old(self,dt:float,t_max:float,T:np.array,source:np.array):
 
         '''
+        previous version (kept for comparison)
         made by Arkady
         refactored by Ilya
         '''
@@ -466,28 +708,61 @@ class SNAP_ThermalModel():
 
  
     
+    @property
+    def Tmtx(self):
+        '''dense kinetic matrix -d2/dx2 on x_ERV (kept for backward compatibility)'''
+        if '_T_diag' not in self.__dict__: # model pickled by an older version
+            return self.__dict__.get('Tmtx')
+        return np.diag(self._T_diag)+np.diag(self._T_offdiag,1)+np.diag(self._T_offdiag,-1)
+
+    @Tmtx.setter
+    def Tmtx(self,value):
+        value=np.asarray(value)
+        self._T_diag=np.diag(value).copy()
+        self._T_offdiag=np.diag(value,1).copy()
+
+    def _kinetic_diagonals(self,Tmtx=None):
+        if Tmtx is not None:
+            return np.diag(Tmtx).copy(),np.diag(Tmtx,1).copy()
+        if '_T_diag' in self.__dict__:
+            return self._T_diag,self._T_offdiag
+        T_old=self.__dict__['Tmtx'] # model pickled by an older version
+        return np.diag(T_old).copy(),np.diag(T_old,1).copy()
+
     def solve_Shrodinger(self,ERV,Tmtx=None):
         '''
-        calculate eigenvalues and eigenvectors normalized by maximum. 
+        calculate eigenvalues and eigenvectors normalized by maximum.
         return only  eigenvalues<0
+
+        The Hamiltonian is tridiagonal, so a tridiagonal eigensolver is used and only
+        eigenpairs with eigenvalues<0 are computed: O(N*N_modes) instead of O(N^3) for dense eigh.
         '''
 
-        U=-2*self.k0**2*ERV*(1e-6)/self.r/self.refractive_index
-        
-        
-        Vmtx=np.diag(U)
-        if Tmtx is not None:
-            Hmtx=Tmtx+Vmtx    
+        U=-2*self.k0**2*np.asarray(ERV,dtype=np.float64)*(1e-6)/self.r/self.refractive_index
+        T_diag,T_offdiag=self._kinetic_diagonals(Tmtx)
+        d=T_diag+U
+        N=len(d)
+        if N<2:
+            eigvals=d.copy()
+            eigvecs=np.ones((N,N))
         else:
-            Hmtx=self.Tmtx+Vmtx
-        (eigvals,eigvecs)=la.eigh(Hmtx,check_finite=False)
+            # Gershgorin lower bound of the spectrum
+            lower=np.min(d)-2*np.max(np.abs(T_offdiag))-1.0
+            if lower>=0:
+                return np.zeros(0),np.zeros((0,N))
+            try:
+                eigvals,eigvecs=la.eigh_tridiagonal(d,T_offdiag,select='v',select_range=(lower,0.0),check_finite=False)
+            except la.LinAlgError: # fall back to the full dense solution
+                eigvals,eigvecs=la.eigh_tridiagonal(d,T_offdiag,check_finite=False)
         eigvecs=eigvecs.T
-        
+
         indexes=np.where(eigvals<0)
         eigvals,eigvecs=eigvals[indexes],eigvecs[indexes]
-        
+        if len(eigvals)==0:
+            return eigvals,eigvecs.reshape(0,N)
+
         eigvecs=(eigvecs.T/(np.max(np.abs(eigvecs),axis=1))).T
-        
+
         return eigvals,eigvecs
     
     def calculate_V_eff(self,x,psi_distrib,Seff):
@@ -577,7 +852,7 @@ class SNAP_ThermalModel():
             
                 source[self.taper_position_index]+=self.taper_losses*self.pump_powers[ii]*self.theta/(self.x[self.taper_position_index]-self.x[self.taper_position_index-1])
             
-            if self.CO2_powers is not None:
+            if self.CO2_powers is not None and self.CO2_powers[ii]!=0:
               source+=np.exp(-(2*(self.x-self.CO2_positions[ii])/self.CO2_spot_radius_z)**2)*self.CO2_powers[ii]*self.CO2_laser_effective_source
             
             if self.core_heating:
@@ -594,8 +869,7 @@ class SNAP_ThermalModel():
                 
                 
             # print(max(source))
-            self.T=self.solve_temper_model_with_source(dt,self.times[ii+1]-self.times[ii],
-                                                       np.asarray(self.T,dtype=np.float32),np.asarray(source,dtype=np.float32))
+            self.T=self.solve_temper_model_with_source(dt,self.times[ii+1]-self.times[ii],self.T,source)
             T_array[ii+1]=self.T
             time_tic_2=time.time()
         if self.laser_pumping:
@@ -759,10 +1033,22 @@ class SNAP_ThermalModel():
 
     def save_model(self,f_name):
         temp=self.medium
-        with open(f_name,'wb') as f:
-            self.medium=None
-            pickle.dump(self,f)
+        temp_emissivity=self.emissivity
+        temp_caches={k:self.__dict__.pop(k) for k in ('_CN_cache','_property_tables') if k in self.__dict__}
+        if callable(self.emissivity):
+            try:
+                pickle.dumps(self.emissivity)
+            except Exception:
+                print('warning: emissivity function (e.g. lambda) can not be saved, saved as None')
+                self.emissivity=None
+        try:
+            with open(f_name,'wb') as f:
+                self.medium=None
+                pickle.dump(self,f)
+        finally:
             self.medium=temp
+            self.emissivity=temp_emissivity
+            self.__dict__.update(temp_caches)
             
     def load_results(self,f_name):
         with open(f_name,'rb') as f:
