@@ -21,10 +21,10 @@ t_start=time.time()
 r_out=0.0625 # mm
 r_in=0 # mm
 
-P_laser=15 * (0.01*36) # W
+P_laser=19 * (0.01*36) # W
 t_on=0.100 # s
 t_off=5 #s 
-N_shots=10
+N_shots=60
 
 
 
@@ -107,5 +107,5 @@ print('total time {:.1f} s'.format(time.time()-t_start))
 
 plt.figure()
 plt.plot(model.x, ERV_dynamics[-1,:])
-plt.xlabel('Coorfinate, mm')
+plt.xlabel('Coordinate, mm')
 plt.ylabel('ERV introduced, nm')

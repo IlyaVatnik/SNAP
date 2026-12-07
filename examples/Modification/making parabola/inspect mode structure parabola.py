@@ -24,9 +24,9 @@ C_LIGHT = mm.LIGHT_SPEED
 # SETTINGS
 # =============================================================================
 # --- target -------------------------------------------------------------------
-FSR_target = 61e6        # Hz, target axial FSR
-l = 8000                 # mkm, full width of the parabola (depth follows from FSR and l: δr ∝ l²·FSR²)
-pedestal = 0.3           # nm, uniform level under the parabola (keeps the edges smooth)
+FSR_target = 300e6        # Hz, target axial FSR
+l = 2500                 # mkm, full width of the parabola (depth follows from FSR and l: δr ∝ l²·FSR²)
+pedestal = 0.3          # nm, uniform level under the parabola (keeps the edges smooth)
 FSR_tolerance = 0.10     # relative, for counting modes "in range"
 # examples: 30 MHz tilt-tolerant -> FSR_target=30e6, l=10000, L_sample=12000
 
@@ -46,7 +46,7 @@ plan_kind = 'A'          # 'A': one shot per position, variable spacing, positio
                          # 'B': fixed grid with spacing grid_step, integer number of shots per position
 stage_step = 0.1         # mkm, plan A: positions are rounded to this step (stage resolution)
 grid_step = 5.0          # mkm, plan B: spacing of the positions
-shot_FWHM_plan = 50.0    # mkm, single-shot Gaussian FWHM assumed when computing the plan
+shot_FWHM_plan = 36    # mkm, single-shot Gaussian FWHM assumed when computing the plan
 
 # --- export of the plan for writing --------------------------------------------
 save_plan = True         # write the plan to a csv file (ideal positions: no errors, no fiber tilt)
@@ -57,11 +57,11 @@ plan_folder = 'plans'    # subfolder next to this script
 laser_power = 19         # value of the ImpulseMaker power box, %. 19 % = 6.81 W in the power log
                          # modification_response/laser_power_2021-06-13 (calibration: 6.8 W). None -> no .ims
 open_time_ms = 100       # ms, shutter open time (100 ms in the calibration)
-period_ms = 1000         # ms, shutter period per shot (open + close), as in ImpulseMaker
+period_ms = 5000         # ms, shutter period per shot (open + close), as in ImpulseMaker
 stage_move_s = 0.1       # s, stage move + overhead between shots (comes on top of period_ms)
 
 # --- what really happens when writing ----------------------------------------
-shot_FWHM_real = 50.0    # mkm, real single-shot FWHM (set ≠ shot_FWHM_plan to see a width mismatch)
+shot_FWHM_real = 36    # mkm, real single-shot FWHM (set ≠ shot_FWHM_plan to see a width mismatch)
 amp_error = 0.0          # relative std of a single shot dose, independent shot to shot (0.01 = 1 %)
 pos_error = 0.0          # mkm, std of a single shot position (stage accuracy), independent
 drift = 0.0              # relative std of a slow dose drift along z, not tied to time
@@ -76,7 +76,7 @@ power_sensitivity = 35.0 # d ln(dose)/d ln(power): 1 % of power -> ~power_sensit
                          # to be checked experimentally (see apply_writing_errors in modification_model.py)
 shot_period = period_ms / 1000 + stage_move_s  # s per shot: ImpulseMaker waits period_ms per shot (open time
                                                 # included), then moves the stage
-n_passes = 16            # the plan is written in n interleaved passes, each = whole parabola with 1/n of the dose
+n_passes = 20            # the plan is written in n interleaved passes, each = whole parabola with 1/n of the dose
 pass_pos_error = 5.0     # mkm, std of a rigid shift of each pass (re-positioning of the sample between passes)
 pass_amp_error = 0.0     # relative std of the dose of each pass (e.g. transverse re-alignment in the beam)
 

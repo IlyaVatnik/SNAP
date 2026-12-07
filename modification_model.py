@@ -31,8 +31,8 @@ except ImportError:
 LIGHT_SPEED = 299792458.0  # m/s
 RESPONSE_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'modification_response')
 DEFAULT_RESPONSE_FILE = os.path.join(RESPONSE_FOLDER, 'shot_response.csv')
-SHOT_FWHM = 50.0          # mkm, single-shot Gaussian modification
-SHOT_PERIOD_S = 1.1       # s per shot (100 ms on + cooling + stage move), used for time estimates
+SHOT_FWHM = 36.0          # mkm, single-shot Gaussian modification
+SHOT_PERIOD_S = 5       # s per shot (100 ms on + cooling + stage move), used for time estimates
 # CO2 laser power fluctuations after warm-up (modification_response/laser_power_2021-06-13, see laser_power_stats):
 # std 0.45-0.8 % (0.45-0.5 % at 6.8 W), correlation time ~1-2 min (40-60 s at 6.8 W). First ~60 s after
 # switching on - transient up to ~10 %.
