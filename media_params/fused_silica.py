@@ -23,7 +23,20 @@ Q_H=500e3 #J/mol, this is the activation energy at low temperatures#[1]
 Young_modulus=31e9 #Pa, Young module
 t_relaxation_at_annealing_temperature=100 #s
 T_annealing=1140 # Celcium degree, temperature to make silica glass soft
-maximum_ERV_per_square_mm=18/3.1415/(0.0625)**2 # maximum varation 18 nm obtained for 62.5 mkm fiber
+# saturation of ERV: R_s=10.6 nm for 62.5 mkm fiber, from the fit dR(N)=R_s(1-exp(-N/N_0)) of the calibration
+# modification_response/shot_response.csv (100 ms shots, 6.8 W). Previously 18 nm (an arbitrary value).
+maximum_ERV_per_square_mm=10.6/np.pi/(0.0625)**2
+
+'''
+Fraction of the CO2 laser power (10.6 um) hitting the fiber that is absorbed (the rest is reflected).
+Fresnel reflection (n~2.2 at 10.6 um) averaged over the cylinder cross-section, all transmitted light absorbed
+(absorption depth is a few um):
+ 0.85 - normal incidence (flat surface)
+ 0.76 - linear polarization, E along the fiber axis
+ 0.90 - linear polarization, E across the fiber axis
+ 0.83 - unpolarized
+'''
+CO2_absorbed_fraction=0.83
 R=8.31 #J/mol/K
 
 def viscosity_v1(T):

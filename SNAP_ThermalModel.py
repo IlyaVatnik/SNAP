@@ -322,7 +322,7 @@ class SNAP_ThermalModel():
 
 
         
-    def set_external_CO2_laser_parameters(self,times,powers, positions,spot_radius_y,shift_y,spot_radius_z):
+    def set_external_CO2_laser_parameters(self,times,powers, positions,spot_radius_y,shift_y,spot_radius_z,absorbed_fraction=None):
         '''
         times          - моменты времени, в с.
         powers         - мощность CO2-лазера, в Вт.
@@ -330,7 +330,13 @@ class SNAP_ThermalModel():
         spot_radius_y  - радиус пятна лазера в поперечном (перпендикулярном цилиндру) направлении, в мм.
         shift_y        - сдвиг луча поперёк цилиндра, в мм.
         spot_radius_z  - радиус пятна лазера вдоль оси волокна, в мм.
+        Радиусы пятна - по уровню 1/e^2 интенсивности: I ~ exp(-2*(z/spot_radius_z)**2).
+        absorbed_fraction - доля попавшей на волокно мощности, которая поглощается (остальное отражается).
+                         Если None, берётся medium.CO2_absorbed_fraction (если его нет в файле материала, 1).
         '''
+        if absorbed_fraction is None:
+            absorbed_fraction=getattr(self.medium,'CO2_absorbed_fraction',1.0)
+        self.CO2_absorbed_fraction=absorbed_fraction
         if self.times is None:
             self.times=times
         elif len(self.times)!=len(powers):
@@ -339,7 +345,8 @@ class SNAP_ThermalModel():
         self.CO2_positions=positions # in mm
         self.CO2_powers=powers # in W
         self.CO2_spot_radius_z=spot_radius_z
-        self.CO2_laser_effective_source=self.theta/np.sqrt(2*np.pi)/self.CO2_spot_radius_z*(erf((shift_y+self.r)*np.sqrt(2)/spot_radius_y)-erf((shift_y-self.r)*np.sqrt(2)/spot_radius_y))
+        # fraction of the beam within |y-shift_y|<r is 0.5*(erf(..)-erf(..)); 1/integral of exp(-2(z/w)^2) is 2/(sqrt(2pi)*w)
+        self.CO2_laser_effective_source=absorbed_fraction*self.theta/np.sqrt(2*np.pi)/self.CO2_spot_radius_z*(erf((shift_y+self.r)*np.sqrt(2)/spot_radius_y)-erf((shift_y-self.r)*np.sqrt(2)/spot_radius_y))
         
         
     def set_core_heating_parameters(self,times,powers,core_position,core_end_position,absorption_db_per_m,ESA_parameter=0.15,splice_transmission=1.0):
@@ -853,7 +860,7 @@ class SNAP_ThermalModel():
                 source[self.taper_position_index]+=self.taper_losses*self.pump_powers[ii]*self.theta/(self.x[self.taper_position_index]-self.x[self.taper_position_index-1])
             
             if self.CO2_powers is not None and self.CO2_powers[ii]!=0:
-              source+=np.exp(-(2*(self.x-self.CO2_positions[ii])/self.CO2_spot_radius_z)**2)*self.CO2_powers[ii]*self.CO2_laser_effective_source
+              source+=np.exp(-2*((self.x-self.CO2_positions[ii])/self.CO2_spot_radius_z)**2)*self.CO2_powers[ii]*self.CO2_laser_effective_source
             
             if self.core_heating:
                 inds=np.where((self.x>self.core_position)&(self.x<self.core_end_position))
