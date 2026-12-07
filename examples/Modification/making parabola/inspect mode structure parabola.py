@@ -24,7 +24,7 @@ C_LIGHT = mm.LIGHT_SPEED
 # SETTINGS
 # =============================================================================
 # --- target -------------------------------------------------------------------
-FSR_target = 60e6        # Hz, target axial FSR
+FSR_target = 61e6        # Hz, target axial FSR
 l = 8000                 # mkm, full width of the parabola (depth follows from FSR and l: δr ∝ l²·FSR²)
 pedestal = 0.3           # nm, uniform level under the parabola (keeps the edges smooth)
 FSR_tolerance = 0.10     # relative, for counting modes "in range"
@@ -73,7 +73,7 @@ power_corr_time = 600.0  # s, correlation time of the power drift (~10 min)
 power_sensitivity = 35.0 # d ln(dose)/d ln(power): 1 % of power -> ~power_sensitivity % of dose.
                          # 35 from SNAP_ThermalModel (100 ms shot, N_0~39, peak ~1394 C); realistic range 25-40,
                          # to be checked experimentally (see apply_writing_errors in modification_model.py)
-shot_period = 1.1        # s per shot (100 ms on + cooling + stage move)
+shot_period = open_time_ms+period_ms        # s per shot (100 ms on + cooling + stage move)
 n_passes = 16            # the plan is written in n interleaved passes, each = whole parabola with 1/n of the dose
 pass_pos_error = 5.0     # mkm, std of a rigid shift of each pass (re-positioning of the sample between passes)
 pass_amp_error = 0.0     # relative std of the dose of each pass (e.g. transverse re-alignment in the beam)
