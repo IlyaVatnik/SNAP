@@ -16,11 +16,13 @@ Time-dependent numerical solution for temperature distribution along the fiber u
 This considers relaxation times as well
 Using different inner and outer radia for a cappilar
 
-NOTE (2026.12.08, SNAP_ThermalModel 2.0): heat sources are now divided by the wall area pi*(r_out**2-r_in**2)
-instead of pi*r_out**2. For this tube (r_out=3, r_in=2) the source became 1.8 times larger, and the model
-overshoots the experiment (Experiment.txt): ~62 C vs 46 C at 3 %, ~177 C vs 120 C at 12 % (earlier 43 and 111 C).
-The good agreement before was a compensation of that error by rough sapphire parameters
-(media_params/sapphire.py: specific heat 419 J/kg/K instead of ~760, heat_exchange, absorbed fraction 1).
+NOTE (2026.12.08): SNAP_ThermalModel 2.0 divides heat sources by the wall area pi*(r_out**2-r_in**2)
+(was pi*r_out**2: 1.8 times less heating for this tube), and media_params/sapphire.py got literature values:
+Cp(T) from NIST SRM 720 (was 419 J/kg/K), k=35 W/m/K*300K/T (was 27.2), density 3.98, and the absorbed
+fraction of the CO2 light 0.69 (unpolarized, Fresnel for n=0.65+0.034i averaged over the cylinder; was 1).
+The two old errors compensated each other. Now, at 150 s (Experiment.txt in brackets):
+ 1 %: 28 (33), 3 %: 43 (46), 5 %: 58 (61), 8 %: 82 (94), 12 %: 114 (120), 14 %: 130 (130) C;
+at steady state (~1200 s) 10-18 % higher. Absorbed fraction 0.64 (E along the axis) / 0.73 (E across): -6 / +5 %.
 """
 
 from SNAP import SNAP_ThermalModel
