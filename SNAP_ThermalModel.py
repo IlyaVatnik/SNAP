@@ -7,7 +7,10 @@ Created on Tue Apr 11 16:47:39 2023
 
 
 __date__='2026.12.07'
-__version__='1.9'
+__version__='2.0'
+# 2.0: capillary (r_in>0): heat sources are divided by the wall area pi*(r_out**2-r_in**2) (was pi*r_out**2);
+#      ERV after relaxation scales with the radius (swelling from the density change), not with the area;
+#      estimate_ERV_through_relaxation(ERV_max, swelling)
 # 1.9: set_SNAP_parameters takes refractive_index (default - from the material) and mode_depth;
 #      get_modes_at_T and get_modes_dynamics fixed; numba is optional
 
@@ -211,8 +214,9 @@ class SNAP_ThermalModel():
         else:
             modal_heat_const=EPSILON_0*self.medium.refractive_index*LIGHT_SPEED*absorption/2
         # note that zeta should be muplyplied by Seff, depending on specific mode
-        self.zeta=modal_heat_const/self.medium.density/self.medium.specific_heat_capacity/(np.pi*r_out**2) # without Seff!
-        self.theta=1/(self.medium.specific_heat_capacity*np.pi*r_out**2*self.medium.density)
+        self.area=np.pi*(r_out**2-r_in**2) # mm^2, cross-section of the glass (wall of a capillary)
+        self.zeta=modal_heat_const/self.medium.density/self.medium.specific_heat_capacity/self.area # without Seff!
+        self.theta=1/(self.medium.specific_heat_capacity*self.area*self.medium.density) # power per length -> heating rate
         
         self.thermal_optical_coefficient=self.medium.thermal_optical_coefficient
         
@@ -263,9 +267,38 @@ class SNAP_ThermalModel():
   
     
     # @njit(parallel=True)
-    def estimate_ERV_through_relaxation(self):
+    def get_ERV_max(self,swelling='uniform'):
+        '''
+        ERV (nm) after complete relaxation of the glass.
+        Mechanism: relaxation changes the density of the glass, the excess volume makes the fiber swell.
+        The relative change of the cross-section area eps is a property of the glass, so for a solid fiber
+        dr = eps*pi*r**2/(2*pi*r) = eps*r/2, i.e. ERV_max is proportional to the radius:
+            ERV_max = medium.ERV_relaxation_per_mm_of_radius * r_out
+        (calibration: 10.6 nm for r_out=62.5 mkm). The change of the refractive index with the density
+        is also proportional to eps and is included in the calibration.
+        Capillary (r_in>0):
+          swelling='uniform'  - the heated wall swells uniformly in the cross-section plane: all radii
+                                grow by the same factor, the result is the same as for a solid fiber of r_out;
+          swelling='outward'  - the inner radius stays, all the excess area goes outward:
+                                dr_out = eps*(r_out**2-r_in**2)/(2*r_out), ERV_max is smaller by
+                                (1-(r_in/r_out)**2) (the index change is assumed to scale the same way).
+        The real case for a thin wall is probably between the two.
+        '''
+        if hasattr(self.medium,'ERV_relaxation_per_mm_of_radius'):
+            ERV_max=self.medium.ERV_relaxation_per_mm_of_radius*self.r
+        else: # old material files: ERV_max proportional to the area
+            ERV_max=self.medium.maximum_ERV_per_square_mm*np.pi*self.r**2
+        if swelling=='uniform':
+            return ERV_max
+        elif swelling=='outward':
+            return ERV_max*(1-(self.r_in/self.r)**2)
+        raise ValueError("swelling should be 'uniform' or 'outward'")
+
+    def estimate_ERV_through_relaxation(self,ERV_max=None,swelling='uniform'):
         '''
         estimating ERV appearing during the whole process of heating
+        ERV_max  - ERV (nm) after complete relaxation; None - get_ERV_max(swelling)
+        swelling - 'uniform' or 'outward', for a capillary, see get_ERV_max
        
         Vectorized version: relaxation is computed only for the nodes that ever were hotter
         than T_annealing-200 (elsewhere ERV stays zero), and at once for all time steps:
@@ -289,7 +322,8 @@ class SNAP_ThermalModel():
             log_strength = np.where(T_hot > T_threshold, -dt_all / t_relaxation, 0.0)
         DefectsStrength = np.exp(np.cumsum(log_strength, axis=0))
 
-        ERV_max = self.medium.maximum_ERV_per_square_mm * np.pi * self.r**2
+        if ERV_max is None:
+            ERV_max = self.get_ERV_max(swelling)
         ERV_dynamics[1:, hot] = (1.0 - DefectsStrength) * ERV_max
         final_ERV[hot] = ERV_dynamics[-1, hot]
         return final_ERV, ERV_dynamics

@@ -15,6 +15,12 @@ V.6
 Time-dependent numerical solution for temperature distribution along the fiber under local heating with _moving_ laser beam
 This considers relaxation times as well
 Using different inner and outer radia for a cappilar
+
+NOTE (2026.12.08, SNAP_ThermalModel 2.0): heat sources are now divided by the wall area pi*(r_out**2-r_in**2)
+instead of pi*r_out**2. For this tube (r_out=3, r_in=2) the source became 1.8 times larger, and the model
+overshoots the experiment (Experiment.txt): ~62 C vs 46 C at 3 %, ~177 C vs 120 C at 12 % (earlier 43 and 111 C).
+The good agreement before was a compensation of that error by rough sapphire parameters
+(media_params/sapphire.py: specific heat 419 J/kg/K instead of ~760, heat_exchange, absorbed fraction 1).
 """
 
 from SNAP import SNAP_ThermalModel

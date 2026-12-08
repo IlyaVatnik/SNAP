@@ -251,6 +251,10 @@ $$
 - **Отжиг:** `estimate_ERV_through_relaxation()` оценивает необратимую ERV, возникающую при нагреве выше
   T_annealing − 200 °C, по накопленной релаксации напряжений с временем τ(T) = η(T)/E
   (вязкость кварца по Doremus 2002) и насыщением ERV из калибровки выстрелов.
+  Насыщение пропорционально радиусу волокна (распухание из-за изменения плотности), `get_ERV_max()`;
+  для капилляра — два варианта распухания стенки (`swelling='uniform'` или `'outward'`).
+- **Капилляр:** при r_in > 0 источники тепла и потери считаются на площадь стенки π(r_out² − r_in²);
+  температура по сечению стенки считается однородной (см. `CO2_modification.md`).
 
 ### Сетки
 
@@ -326,7 +330,7 @@ model.plot_modes_dynamics(xaxis='times')
 | `get_modes_dynamics(mode_resolution_x)` | резонансы на каждом шаге рассчитанной динамики `T_dynamics` |
 | `calculate_deltas`, `calculate_V_eff` | δ₀, δ_c и эффективный объём моды |
 | `get_transmission`, `get_amplitude` | стационарное пропускание и амплитуда в моде |
-| `estimate_ERV_through_relaxation()` | ERV от отжига (финальная и во времени) |
+| `estimate_ERV_through_relaxation(ERV_max, swelling)`, `get_ERV_max(swelling)` | ERV от отжига (финальная и во времени); насыщение ERV |
 | `plot_T`, `plot_T_max_dynamics`, `plot_T_dynamics` (GIF), `plot_modes_distribs`, `plot_modes_dynamics`, `plot_pump_dynamics` | графики |
 | `save_model`, `load_model`, `load_results` | сохранение |
 | `get_FSR`, `get_Dint`, `get_synchronism`, `get_Dint_dynamics`, `plot_Dint_dynamics` | дисперсия резонансов и её изменение при нагреве |

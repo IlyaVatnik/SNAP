@@ -25,7 +25,10 @@ t_relaxation_at_annealing_temperature=100 #s
 T_annealing=1140 # Celcium degree, temperature to make silica glass soft
 # saturation of ERV: R_s=10.6 nm for 62.5 mkm fiber, from the fit dR(N)=R_s(1-exp(-N/N_0)) of the calibration
 # modification_response/shot_response.csv (100 ms shots, 6.8 W). Previously 18 nm (an arbitrary value).
-maximum_ERV_per_square_mm=10.6/np.pi/(0.0625)**2
+# ERV comes from the swelling after the density change: the relative change of the cross-section area is the same
+# for any fiber, so dr=eps*r/2 and the saturation is proportional to the radius (see SNAP_ThermalModel.get_ERV_max).
+ERV_relaxation_per_mm_of_radius=10.6/0.0625 # nm/mm: ERV_max = ERV_relaxation_per_mm_of_radius * r_out
+maximum_ERV_per_square_mm=10.6/np.pi/(0.0625)**2 # old scaling ERV_max ~ r**2, not used
 
 '''
 Fraction of the CO2 laser power (10.6 um) hitting the fiber that is absorbed (the rest is reflected).
