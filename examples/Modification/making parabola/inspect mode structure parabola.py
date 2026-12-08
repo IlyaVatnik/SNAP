@@ -46,7 +46,7 @@ plan_kind = 'A'          # 'A': one shot per position, variable spacing, positio
                          # 'B': fixed grid with spacing grid_step, integer number of shots per position
 stage_step = 1e-4        # mm, plan A: positions are rounded to this step (stage resolution)
 grid_step = 0.005        # mm, plan B: spacing of the positions
-shot_FWHM_plan = 0.036   # mm, single-shot Gaussian FWHM assumed when computing the plan
+shot_FWHM_plan = 0.032   # mm, single-shot Gaussian FWHM assumed when computing the plan
 
 # --- export of the plan for writing --------------------------------------------
 save_plan = True         # write the plan to a csv file (ideal positions: no errors, no fiber tilt)
@@ -61,7 +61,7 @@ period_ms = 5000         # ms, shutter period per shot (open + close), as in Imp
 stage_move_s = 0.1       # s, stage move + overhead between shots (comes on top of period_ms)
 
 # --- what really happens when writing ----------------------------------------
-shot_FWHM_real = 0.036   # mm, real single-shot FWHM (set ≠ shot_FWHM_plan to see a width mismatch)
+shot_FWHM_real = 0.032   # mm, real single-shot FWHM (set ≠ shot_FWHM_plan to see a width mismatch)
 amp_error = 0.0          # relative std of a single shot dose, independent shot to shot (0.01 = 1 %)
 pos_error = 0.0          # mm, std of a single shot position (stage accuracy), independent
 drift = 0.0              # relative std of a slow dose drift along z, not tied to time

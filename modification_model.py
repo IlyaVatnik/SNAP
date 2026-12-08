@@ -31,7 +31,8 @@ except ImportError:
 LIGHT_SPEED = 299792458.0  # m/s
 RESPONSE_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'modification_response')
 DEFAULT_RESPONSE_FILE = os.path.join(RESPONSE_FOLDER, 'shot_response.csv')
-SHOT_FWHM = 0.036         # mm, single-shot Gaussian modification
+SHOT_FWHM = 0.032         # mm, FWHM of the single-shot dose (SNAP_ThermalModel); the ERV is wider because of
+                          # saturation: 33.4 / 36.4 / 40.8 um after 10 / 30 / 60 shots (CO2_modification.md, section 5)
 SHOT_PERIOD_S = 5         # s per shot (100 ms on + cooling + stage move), used for time estimates
 # CO2 laser power fluctuations after warm-up (modification_response/laser_power_2021-06-13, see laser_power_stats):
 # std 0.45-0.8 % (0.45-0.5 % at 6.8 W), correlation time ~1-2 min (40-60 s at 6.8 W). First ~60 s after
