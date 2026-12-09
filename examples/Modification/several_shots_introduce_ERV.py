@@ -18,13 +18,17 @@ import time
 t_start=time.time()
 
 
-r_out=0.0625 # mm
+r_out=0.200 # mm
 r_in=0 # mm
 
-P_laser=19 * (0.01*36) # W
-t_on=0.100 # s
-t_off=5 #s 
-N_shots=60
+# P_laser=15 * (0.01*36) # W
+P_laser=7* (0.01*36) # W
+
+t_on=30 # s
+t_off=0 #s 
+N_shots=1
+
+V_beam=0.5 #mm/s
 
 
 
@@ -72,7 +76,7 @@ t_step=0.002 # s
 times=np.arange(0,(N_shots*(t_on+t_off)),t_step)
 period=t_on+t_off
 laser_powers = np.where((times % period) < t_on, P_laser, 0)
-CO2_beam_positions=np.zeros(len(times))
+CO2_beam_positions=np.linspace(0,times[-1],len(times)+1)*V_beam
 laser_spot_radius_y_shift=0
 
 model.set_external_CO2_laser_parameters(times, laser_powers, CO2_beam_positions, laser_spot_radius_y,laser_spot_radius_y_shift, laser_spot_radius_z)
