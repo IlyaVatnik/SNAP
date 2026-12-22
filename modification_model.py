@@ -463,3 +463,210 @@ def analyse_modes(snap, region, FSR_target=None, tol=0.10, n_work=10, loc_thresh
             n_ok += 1
         res['n_in_tolerance'] = n_ok + 1 if n_ok else 0
     return res
+
+
+# =============================================================================
+# Calibration of the saturation curve from a measured spectrogram ("staircase", CO2_modification.md, 3.1)
+# =============================================================================
+# rho   - linear shot density: shots per mm of fiber, summed over all passes (1/mm);
+# rho_0 - characteristic density of the saturation ERV(rho) = R_s*(1 - exp(-rho/rho_0)), 1/mm:
+#         at rho = rho_0 the ERV reaches 1 - 1/e = 63 % of R_s. Small rho: ERV ~ (R_s/rho_0)*rho,
+#         i.e. every shot adds an ERV "area" R_s/rho_0 (nm*mm) along the fiber.
+# Uniform density rho gives the local dose D = rho*sqrt(2*pi)*sigma (in "shots into one point"),
+# so N_0 = rho_0*sqrt(2*pi)*sigma (sigma of the single-shot dose, SHOT_FWHM). make_plan uses the same SHOT_FWHM,
+# so the plan does not depend on its exact value.
+
+def density_to_dose(rho, fwhm=SHOT_FWHM):
+    '''Local dose (in "shots into one point") of a uniform shot density rho (shots per mm).'''
+    return np.asarray(rho, dtype=float) * np.sqrt(2 * np.pi) * fwhm_to_sigma(fwhm)
+
+
+def load_spectrogram(fname):
+    '''
+    Spectrogram saved by the lab acquisition (*.SNAP, a pickle of Scripts.SNAP_experiment.SNAP).
+    Only numpy arrays and plain values are unpickled; the lab class itself is not imported.
+    Returns dict(wavelengths (nm), z (mm, along the scan axis, sorted), signal (n_wavelengths x n_z),
+                 axis_key, R_0 (mm), n, date).
+    '''
+    import importlib
+    import pickle
+
+    class _Stub:
+        def __setstate__(self, state):
+            self.__dict__.update(state if isinstance(state, dict) else {'state': state})
+
+    allowed = {('numpy', 'ndarray'), ('numpy', 'dtype')}
+    for mod in ('numpy.core.multiarray', 'numpy._core.multiarray'):
+        allowed |= {(mod, '_reconstruct'), (mod, 'scalar')}
+    for mod in ('numpy.core.numeric', 'numpy._core.numeric'):
+        allowed.add((mod, '_frombuffer'))
+
+    class _Unpickler(pickle.Unpickler):
+        def find_class(self, module, name):
+            if (module, name) in allowed:
+                return getattr(importlib.import_module(module), name)
+            if module.startswith('Scripts') or module.startswith('SNAP'):
+                return type(name, (_Stub,), {})
+            raise pickle.UnpicklingError('not allowed in a spectrogram file: {}.{}'.format(module, name))
+
+    with open(fname, 'rb') as fh:
+        d = _Unpickler(fh).load().__dict__
+    axis = d.get('axis_key', 'Z')
+    z = np.asarray(d['positions'], dtype=float)[:, d['axes_dict'][axis]] / 1000.0  # um -> mm
+    order = np.argsort(z)
+    return dict(wavelengths=np.asarray(d['wavelengths'], dtype=float), z=z[order],
+                signal=np.asarray(d['signal'], dtype=float)[:, order], axis_key=axis,
+                R_0=float(d.get('R_0', 62.5)) * 1e-3, n=float(d.get('refractive_index', 1.444)),
+                date=d.get('date'))
+
+
+def find_mode_families(wavelengths, signal, n_families=5, min_separation=0.15, wl_range=None):
+    '''
+    Wavelengths (nm) of the strongest resonance families: dips of the spectrum averaged along the scan.
+    min_separation (nm) - minimal distance between families; wl_range=(min, max) limits the search.
+    '''
+    from scipy.signal import find_peaks
+    spec = np.median(signal, axis=1)
+    dl = np.median(np.diff(wavelengths))
+    trend = np.convolve(spec, np.ones(201) / 201, mode='same')  # slow envelope of the spectrum
+    depth = trend - spec
+    if wl_range is not None:
+        depth[(wavelengths < wl_range[0]) | (wavelengths > wl_range[1])] = 0
+    depth[:100], depth[-100:] = 0, 0
+    peaks, props = find_peaks(depth, prominence=0, distance=max(int(min_separation / dl), 1))
+    best = peaks[np.argsort(props['prominences'])[::-1][:n_families]]
+    return np.sort(wavelengths[best])
+
+
+def cutoff_traces(wavelengths, signal, families, window=(-0.03, 0.16), percentile=3.0):
+    '''
+    Resonance cutoff along the scan for every family: for each position, the longest wavelength within
+    [family + window[0], family + window[1]] (nm) where the detrended signal is below its `percentile`.
+    The window must cover the largest expected shift. Returns array (n_families x n_z), nm (NaN - not found).
+    '''
+    from scipy.ndimage import median_filter
+    D = signal - np.median(signal, axis=1, keepdims=True)
+    D = D - np.median(D, axis=0, keepdims=True)
+    out = np.full((len(families), signal.shape[1]), np.nan)
+    for k, f in enumerate(families):
+        m = (wavelengths > f + window[0]) & (wavelengths < f + window[1])
+        w, d = wavelengths[m], median_filter(D[m], size=(1, 3))
+        thr = np.percentile(d, percentile)
+        below = d < thr
+        has = below.any(axis=0)
+        last = len(w) - 1 - np.argmax(below[::-1], axis=0)
+        out[k, has] = w[last[has]]
+    return out
+
+
+def _staircase_score(z, r, z_start, direction, densities, step_length, trim):
+    # mean squared residual of the model "step levels inside, zero outside" over the whole scan
+    # (only `trim` at both ends of the staircase is skipped); +inf if the levels do not grow with the density
+    n_steps = len(densities)
+    ends = z_start + direction * step_length * np.arange(n_steps + 1)
+    lo, hi = min(ends[0], ends[-1]), max(ends[0], ends[-1])
+    if lo < z[0] or hi > z[-1]:
+        return np.inf, None
+    ok = np.isfinite(r)
+    levels, res, cnt = [], 0.0, 0
+    for i in range(n_steps):
+        a, b = sorted((ends[i], ends[i + 1]))
+        sel = (z > a + trim) & (z < b - trim) & ok
+        if sel.sum() < 3:
+            return np.inf, None
+        lv = np.median(r[sel])
+        levels.append(lv)
+        res += np.sum((r[sel] - lv) ** 2)
+        cnt += sel.sum()
+    levels = np.array(levels)
+    if np.any(np.diff(levels[np.argsort(densities)]) <= 0):
+        return np.inf, None
+    outside = ((z < lo - trim) | (z > hi + trim)) & ok
+    res += np.sum(r[outside] ** 2)
+    cnt += outside.sum()
+    return res / max(cnt, 1), levels
+
+
+def staircase_levels(z, traces, densities, step_length, z_start=None, direction=None, trim=0.06,
+                     margin=0.4, gap=0.15, families=None, n=1.444, R_0=62.5e-3):
+    '''
+    ERV of every step of a written staircase.
+
+    z, traces      - scan positions (mm) and cutoff traces (n_families x n_z, nm) from cutoff_traces;
+    densities      - planned shots per mm of every step, in the order of writing (lowest first);
+    step_length    - mm; z_start - spectrogram position of the start of the first step (None - found
+                     automatically), direction - +1 if the steps go towards larger z, -1 otherwise (None - auto);
+    trim           - mm cut at both ends of every step when taking its level;
+    margin, gap    - background is taken between gap and margin (mm) outside the staircase
+                     (the gap skips the edge features of the writing); the staircase is located by the best fit of
+                     "step levels inside, background outside" over the whole scan, other modifications in the scan
+                     only add a constant;
+    families       - wavelengths of the families (nm) for the ERV conversion (default: median of each trace).
+    ERV = dlambda*n*R_0/lambda (convention of SNAP_model).
+    Returns dict(z_start, direction, z_end, levels_nm (n_families x n_steps), erv_nm (median over families),
+                 spread_nm (SD over families), baseline_nm (per family), shift_nm (median ERV trace along z)).
+    '''
+    traces = np.atleast_2d(np.asarray(traces, dtype=float))
+    n_steps = len(densities)
+    lam = np.nanmedian(traces, axis=1) if families is None else np.asarray(families, dtype=float)
+    k = n * R_0 * 1e6 / lam  # nm of ERV per nm of wavelength shift (R_0 in mm -> nm)
+
+    def erv_trace(base):
+        import warnings
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore', RuntimeWarning)  # positions where no family has a cutoff -> NaN
+            return np.nanmedian((traces - base[:, None]) * k[:, None], axis=0)
+
+    base = np.nanpercentile(traces, 30, axis=1)  # provisional background: the staircase is higher
+    for _ in range(2):  # locate with the provisional background, then again with the background outside it
+        r = erv_trace(base)
+        best = None
+        for d in ([direction] if direction else [1, -1]):
+            for zs in ([z_start] if z_start is not None else z):
+                score, _ = _staircase_score(z, r, zs, d, np.asarray(densities, dtype=float), step_length, trim)
+                if best is None or score < best[0]:
+                    best = (score, zs, d)
+        if best is None or not np.isfinite(best[0]):
+            raise ValueError('staircase does not fit into the scan; set z_start/direction or a smaller margin')
+        _, zs, d = best
+        lo, hi = sorted((zs, zs + d * step_length * n_steps))
+        out = ((z > lo - margin) & (z < lo - gap)) | ((z > hi + gap) & (z < hi + margin))
+        base = np.nanmedian(traces[:, out], axis=1)
+    edges = zs + d * step_length * np.arange(n_steps + 1)
+    levels = np.full((len(traces), n_steps), np.nan)
+    for i in range(n_steps):
+        a, b = sorted((edges[i], edges[i + 1]))
+        sel = (z > a + trim) & (z < b - trim)
+        levels[:, i] = np.nanmedian((traces[:, sel] - base[:, None]) * k[:, None], axis=1)
+    return dict(z_start=float(zs), direction=int(d), z_end=float(edges[-1]), levels_nm=levels,
+                erv_nm=np.nanmedian(levels, axis=0), spread_nm=np.nanstd(levels, axis=0),
+                baseline_nm=base, shift_nm=erv_trace(base))
+
+
+def fit_saturation_density(densities, erv):
+    '''
+    Fit ERV = R_s*(1 - exp(-rho/rho_0)) to step levels. densities - shots per mm, erv - nm.
+    Returns dict(R_s, rho_0, R_s_err, rho_0_err, residuals) (nm, 1/mm).
+    '''
+    rho, y = np.asarray(densities, dtype=float), np.asarray(erv, dtype=float)
+    f = lambda r, A, r0: A * (1 - np.exp(-r / r0))
+    p, cov = curve_fit(f, rho, y, p0=[1.2 * y.max(), rho.max() / 2])
+    e = np.sqrt(np.diag(cov))
+    return dict(R_s=float(p[0]), rho_0=float(p[1]), R_s_err=float(e[0]), rho_0_err=float(e[1]),
+                residuals=y - f(rho, *p))
+
+
+def save_staircase_response(fname, densities, erv, fwhm=SHOT_FWHM, header_lines=()):
+    '''
+    Save step levels as a ShotResponse csv: N_shots = local dose of each step in "shots into one point"
+    (density_to_dose with the same fwhm that make_plan uses), dReff_nm = ERV of the step; (0, 0) added.
+    '''
+    D = np.r_[0.0, density_to_dose(densities, fwhm)]
+    y = np.r_[0.0, np.asarray(erv, dtype=float)]
+    lines = ['# CO2 shot response from a staircase calibration (SNAP modification_model)',
+             '# N_shots = local dose in "shots into one point" = rho*sqrt(2*pi)*sigma, SHOT_FWHM = {} mm'.format(fwhm)]
+    lines += ['# ' + h for h in header_lines]
+    with open(fname, 'w', encoding='utf-8') as fh:
+        fh.write('\n'.join(lines) + '\nN_shots,dReff_nm\n')
+        np.savetxt(fh, np.column_stack([D, y]), delimiter=',', fmt=['%.3f', '%.4f'])
+    return fname
