@@ -28,7 +28,7 @@ R_OUT = 0.0625                        # mm
 
 # --- laser --------------------------------------------------------------------------
 W_PER_PERCENT = 0.36                  # W on the laser per 1 % (power log: 8 % - 2.87 W, 19 % - 6.81 W)
-POWER_FACTOR = 5.70 / 6.8             # power in the model / power on the laser, from the calibration shots
+POWER_FACTOR = 6.25 / 6.8             # power in the model / power on the laser, from the calibration shots
 DEFOCUSING = 0                        # mm
 ABSORBED_FRACTION = 0.76              # E along the fiber axis
 

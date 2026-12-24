@@ -8,7 +8,7 @@ fraction of the frozen-in stress relaxed in one pass; plots T along the fiber an
 
 Power in the model: percents -> W on the laser (power log) -> x POWER_FACTOR. The factor covers everything that
 is not known (optics losses, absorbed fraction) and is found from the reference point of CO2_modification.md:
-one 100 ms shot at 6.8 W heats the fiber to 1393 C.
+one 100 ms shot at 6.8 W heats the fiber to 1387 C.
 
 The result depends strongly on the surface losses: the scan is quasi-stationary, so (unlike for 100 ms shots)
 nearly all the heat leaves through the surface. Hence several variants of LOSSES; for each of them POWER_FACTOR is
@@ -30,17 +30,17 @@ W_PER_PERCENT = 0.36     # W on the laser per 1 % (power log: 8 % - 2.87 W, 19 %
 LENS_DISTANCE = 400      # mm, laser - cylindrical lens (f=22 mm)
 DEFOCUSING = 0           # mm
 ABSORBED_FRACTION = 0.76 # E along the fiber axis (CO2_modification.md, section 2)
-P_REF, T_REF = 6.8, 1393 # W on the laser and peak temperature (C) of the reference 100 ms shot
+P_REF, T_REF = 6.8, 1387 # W on the laser and peak temperature (C) of the reference 100 ms shot
 
-# --- surface losses: name -> (emissivity, heat exchange W/mm^2/K); None - value from media_params -------------
-# media_params: emissivity 0.92, h = 10 W/m^2/K. For a 125 um fiber in still air h is expected to be
-# ~100-200 W/m^2/K (thin cylinder, Nu<~1), and emissivity at >1000 C may be well below 0.92.
+# --- surface losses: name -> (emissivity, heat exchange: W/mm^2/K or 'air') -------------
+# Defaults of the model: emissivity 0.92 (media_params) and h(T) of still air (heat_exchange='air', 115-270 W/m^2/K for
+# a 125 um fiber). Emissivity at >1000 C may be well below 0.92.
 LOSSES = {
-    'library: eps=0.92, h=10':  (None, None),
-    'eps=0.3, h=10':            (0.3, None),
+    'default: eps=0.92, h(T) air': (None, 'air'),
+    'eps=0.3, h(T) air':        (0.3, 'air'),
     'eps=0.92, h=100':          (None, 100e-6),
     'eps=0.3, h=100':           (0.3, 100e-6),
-    'eps=0.3, h=200':           (0.3, 200e-6),
+    'eps=0.92, h=10':           (None, 10e-6),
 }
 
 # --- numerics -----------------------------------------------------------------------
@@ -53,9 +53,7 @@ def make_model(x_range, x_step, losses):
     emissivity, heat_exchange = losses
     x, x_ERV, ERV_0 = TM.make_graded_grids(-L, L, x_range, [0, 0], x_step, max_step=0.2, growth=1.05)
     model = TM.SNAP_ThermalModel(x, np.full(len(x), 20.0), T_bound=20, r_out=R_OUT, absorption=0,
-                                 medium_name='fused_silica', emissivity=emissivity)
-    if heat_exchange is not None:
-        model.gamma *= heat_exchange / model.medium.heat_exchange
+                                 medium_name='fused_silica', emissivity=emissivity, heat_exchange=heat_exchange)
     model.set_SNAP_parameters(x_ERV, ERV_0, intristic_losses=0, lambda_0=1550)
     model.set_taper_parameters(0, 0, 0, 0)
     return model
@@ -73,7 +71,7 @@ def find_power_factor(losses):
     '''power in the model / power on the laser, for which the reference shot reaches T_REF'''
     times = np.arange(51) * 0.002  # 100 ms
     shot = lambda P: run(make_model([0, 0], 0.002, losses), times, P, np.zeros(51), 0.5e-3).T_dynamics.max()
-    P0, P1 = 5.7, 6.0
+    P0, P1 = 6.0, 6.3
     T0, T1 = shot(P0), shot(P1)
     while abs(T1 - T_REF) > 0.5:   # secant method
         P0, P1, T0 = P1, P1 + (T_REF - T1) * (P1 - P0) / (T1 - T0), T1
@@ -102,10 +100,10 @@ if __name__ == '__main__':
         rows.append((name, factor, T.max(), np.ptp(hot) if len(hot) else 0, np.sum(T > T_ann) * T_STEP, cooling,
                      100 * ERV[i] / model.get_ERV_max()))
 
-    print('\n{:<26}{:>8}{:>10}{:>14}{:>14}{:>14}{:>12}'.format(
+    print('\n{:<30}{:>8}{:>10}{:>14}{:>14}{:>14}{:>12}'.format(
         'losses (h in W/m^2/K)', 'factor', 'T_max, C', 'zone >T_ann', 'time >T_ann', 'cooling K/s', 'relaxed, %'))
     for r in rows:
-        print('{:<26}{:>8.3f}{:>10.0f}{:>11.2f} mm{:>12.2f} s{:>14.0f}{:>12.3g}'.format(*r))
+        print('{:<30}{:>8.3f}{:>10.0f}{:>11.2f} mm{:>12.2f} s{:>14.0f}{:>12.3g}'.format(*r))
     print('T_ann = {:g} C; cooling rate at T_ann; relaxed - fraction of the frozen-in stress, one pass'.format(T_ann))
 
     plt.rcParams.update({'font.size': 9, 'axes.spines.top': False, 'axes.spines.right': False,
@@ -120,7 +118,7 @@ if __name__ == '__main__':
     ax1.set_xlim(X_START - 2, X_END + 2)
     ax1.set_xlabel('Coordinate along the fiber, mm')
     ax1.set_ylabel('Temperature, °C')
-    ax1.set_title('Hot zone moves with the beam (library losses)', loc='left')
+    ax1.set_title('Hot zone moves with the beam (default losses)', loc='left')
 
     for (name, model), style in zip(models.items(), ['-', '--', '-.', ':', (0, (5, 1, 1, 1, 1, 1))]):
         i = np.argmin(abs(model.x))

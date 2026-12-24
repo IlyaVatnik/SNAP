@@ -8,7 +8,7 @@ epsilon=refractive_index**2 #refractive index
         #absorption_in_silica=1000*3.27e-09 #absorption in silica, 1/mm
 absorption_in_silica=10*1.035e-6 #absorption in silica, 1/mm
 
-heat_exchange=10*1e-6 #W/mm**2/K
+heat_exchange=10*1e-6 #W/mm**2/K, used only with SNAP_ThermalModel(heat_exchange='constant')
         # thermal_expansion_coefficient=0.0107*r*1e3 #nm/K for effective radius variation
 absorption=3.27e-09 #1/mm
 

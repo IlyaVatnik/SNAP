@@ -6,8 +6,10 @@ Created on Tue Apr 11 16:47:39 2023
 """
 
 
-__date__='2026.12.07'
-__version__='2.0'
+__date__='2026.12.24'
+__version__='2.1'
+# 2.1: convective losses with h(T) of still air (heat_exchange_air) by default instead of the constant 10 W/m^2/K;
+#      parameter heat_exchange of SNAP_ThermalModel ('air', 'constant', number or function of T)
 # 2.0: capillary (r_in>0): heat sources are divided by the wall area pi*(r_out**2-r_in**2) (was pi*r_out**2);
 #      ERV after relaxation scales with the radius (swelling from the density change), not with the area;
 #      estimate_ERV_through_relaxation(ERV_max, swelling)
@@ -44,6 +46,31 @@ LIGHT_SPEED=3e11 #mm/s, speed of light
 SIGMA_SB=5.670374e-8*1e-6 #W/mm**2/K**4 Stefan-Boltzmann constant
 SIGMA=0.92*SIGMA_SB # kept for backward compatibility; emissivity is now a parameter (see SNAP_ThermalModel.__init__)
 LASER_INITIAL_SPOT_RADIUS=3.5/2
+
+
+def heat_exchange_air(T,diameter,T_bound=20):
+    '''
+    Heat exchange coefficient h (W/mm**2/K) of a horizontal cylinder in still air: natural convection and
+    heat conduction of the air, without radiation.
+    Churchill & Chu, Int. J. Heat Mass Transfer 18, 1049 (1975), laminar + turbulent, Ra=1e-5..1e12:
+        Nu = (0.60 + 0.387*Ra**(1/6)/(1+(0.559/Pr)**(9/16))**(8/27))**2,  h = Nu*k_air/diameter
+    Properties of the air at 1 atm are taken at the mean of the surface and ambient temperatures.
+    For a 125 um fiber Nu~0.4-0.5, i.e. h=115 W/m^2/K at 50 C and 270 W/m^2/K at 1400 C.
+    The formula is for a long uniformly heated cylinder in steady state; for a hot zone shorter than ~1 mm
+    the real h may be higher. An air flow also increases h.
+
+    T, T_bound - surface and ambient temperatures, C; diameter - outer diameter, mm.
+    '''
+    dT=np.maximum(np.abs(np.asarray(T,dtype=np.float64)-T_bound),0.1)
+    T_film=(np.asarray(T,dtype=np.float64)+T_bound)/2+273.15 # K
+    D=diameter*1e-3 # m
+    k_air=0.0263*(T_film/300)**0.8 # W/m/K
+    viscosity=1.716e-5*(T_film/273.15)**1.5*(273.15+110.4)/(T_film+110.4) # Pa*s, Sutherland
+    nu=viscosity/(1.177*300/T_film) # m^2/s
+    Pr=0.70
+    Ra=9.81/T_film*dT*D**3/nu**2*Pr
+    Nu=(0.60+0.387*Ra**(1/6)/(1+(0.559/Pr)**(9/16))**(8/27))**2
+    return Nu*k_air/D*1e-6
 
 
 def CO2_laser_spot_after_propogating(distance_propagated):
@@ -152,7 +179,8 @@ class SNAP_ThermalModel():
                  boundary_left='dirichlet',
                  boundary_right='dirichlet',
                  emissivity=None,
-                 temperature_dependent_properties=True):
+                 temperature_dependent_properties=True,
+                 heat_exchange='air'):
         '''
         Одномерная тепловая модель SNAP-микрорезонатора (волокна).
 
@@ -175,6 +203,12 @@ class SNAP_ThermalModel():
         temperature_dependent_properties - учитывать зависимость теплоёмкости и теплопроводности от
                           температуры, если в файле материала есть функции specific_heat_capacity_T(T) и
                           thermal_conductivity_T(T) (T в °C). Иначе используются постоянные значения.
+        heat_exchange   - коэффициент теплоотдачи с поверхности h (без излучения), в Вт/(мм**2*К):
+                          'air' (по умолчанию) - h(T) неподвижного воздуха для цилиндра диаметром 2*r_out,
+                                       см. heat_exchange_air (для волокна 125 мкм 115..270 Вт/м**2/К);
+                          'constant' - постоянное medium.heat_exchange из файла материала (как до версии 2.1);
+                          число      - постоянное значение;
+                          функция T (T в °C).
         '''
         
         self.x=x
@@ -198,7 +232,9 @@ class SNAP_ThermalModel():
         
         
         self.beta=self.medium.thermal_conductivity/self.medium.specific_heat_capacity/self.medium.density
-        self.gamma=self.medium.heat_exchange/self.medium.specific_heat_capacity/self.medium.density*2*r_out/(r_out**2-r_in**2)
+        # convective losses: dT/dt=-gamma*(T-T_bound), gamma=h*gamma_per_h
+        self.gamma_per_h=1/self.medium.specific_heat_capacity/self.medium.density*2*r_out/(r_out**2-r_in**2)
+        self.set_heat_exchange(heat_exchange)
         if emissivity is None:
             emissivity=getattr(self.medium,'emissivity',0.92)
         self.emissivity=emissivity
@@ -253,6 +289,39 @@ class SNAP_ThermalModel():
         
     
     
+    def set_heat_exchange(self,heat_exchange):
+        '''
+        heat_exchange - 'air', 'constant', число (Вт/(мм**2*К)) или функция T (в °C), см. __init__.
+        '''
+        self._gamma_table=None
+        if heat_exchange is None or (isinstance(heat_exchange,str) and heat_exchange=='constant'):
+            heat_exchange=self.medium.heat_exchange
+        self.heat_exchange=heat_exchange # number, 'air' or function
+        if isinstance(heat_exchange,str) and heat_exchange!='air':
+            raise ValueError("heat_exchange should be 'air', 'constant', a number or a function of T")
+        if isinstance(heat_exchange,str) or callable(heat_exchange):
+            # table with 1 K step, so that a function of T is evaluated only once
+            T_tab=np.arange(-100.0,5001.0,1.0)
+            h_tab=heat_exchange(T_tab) if callable(heat_exchange) else heat_exchange_air(T_tab,2*self.r,self.T_bound)
+            self._gamma_table=np.broadcast_to(np.asarray(h_tab,dtype=np.float64),T_tab.shape)*self.gamma_per_h
+            self.gamma=float(np.interp(self.T_bound,T_tab,self._gamma_table)) # value at T_bound, not used by the solver
+        else:
+            self.gamma=heat_exchange*self.gamma_per_h
+
+    def _convection_rate(self,T):
+        '''gamma (1/s) at the nodes with temperatures T: constant or from the table of h(T); cooled ends are constant'''
+        table=getattr(self,'_gamma_table',None) # None also for the models saved by older versions
+        if table is None:
+            return self.gamma_array if self.active_cooling else self.gamma
+        u=np.clip(T+100.0,0.0,len(table)-1.000001)
+        i=u.astype(np.intp)
+        gamma=table[i]+(u-i)*(table[i+1]-table[i])
+        if self.active_cooling:
+            index=self.active_cooling_index
+            gamma[:index]=self.gamma_array[0]
+            gamma[-index:]=self.gamma_array[-1]
+        return gamma
+
     def set_active_cooling(self,active_heat_exchange,active_cooling_length):
         '''
         active_heat_exchange  - коэффициент теплообмена на охлаждаемых участках, в Вт/(мм**2*К).
@@ -262,8 +331,9 @@ class SNAP_ThermalModel():
         self.active_cooling=True
         index=np.argmin(abs(self.x-(self.x[0]+active_cooling_length)))
         self.gamma_array=np.ones(len(self.x))*self.gamma
-        self.gamma_array[0:index]=self.gamma/self.medium.heat_exchange*active_heat_exchange
-        self.gamma_array[-index:]=self.gamma/self.medium.heat_exchange*active_heat_exchange
+        self.active_cooling_index=index
+        self.gamma_array[0:index]=self.gamma_per_h*active_heat_exchange
+        self.gamma_array[-index:]=self.gamma_per_h*active_heat_exchange
   
     
     # @njit(parallel=True)
@@ -559,7 +629,6 @@ class SNAP_ThermalModel():
         source=np.asarray(source,dtype=np.float64)
         T_b=float(self.T_bound)
         T_b4=(T_b+273.0)**4
-        gamma=self.gamma_array if self.active_cooling else self.gamma
         delta=self.delta_black*self.emissivity
         dirichlet_left=self.boundary_left==0
         dirichlet_right=self.boundary_right==0
@@ -570,7 +639,7 @@ class SNAP_ThermalModel():
             rad*=rad
             rad*=rad
             rad-=T_b4
-            rhs=source-delta*rad-gamma*(T-T_b)
+            rhs=source-delta*rad-self._convection_rate(T)*(T-T_b)
             rhs*=dt
             rhs+=e_d*T
             rhs[:-1]+=e_up*T[1:]
@@ -624,7 +693,6 @@ class SNAP_ThermalModel():
         source=np.asarray(source,dtype=np.float64)
         T_b=float(self.T_bound)
         T_b4=(T_b+273.0)**4
-        gamma=self.gamma_array if self.active_cooling else self.gamma
         neumann_left=self.boundary_left==1
         neumann_right=self.boundary_right==1
 
@@ -663,7 +731,7 @@ class SNAP_ThermalModel():
             rad*=rad
             rad*=rad
             rad-=T_b4
-            rhs=s*(source-delta*rad-gamma*(T-T_b))
+            rhs=s*(source-delta*rad-self._convection_rate(T)*(T-T_b))
             rhs*=dt
             rhs+=e_d*T
             rhs[:-1]+=e_up*T[1:]
@@ -681,7 +749,7 @@ class SNAP_ThermalModel():
     def solve_temper_model_with_source_old(self,dt:float,t_max:float,T:np.array,source:np.array):
 
         '''
-        previous version (kept for comparison)
+        previous version (kept for comparison); only a constant heat exchange coefficient (heat_exchange='constant')
         made by Arkady
         refactored by Ilya
         '''
@@ -1108,6 +1176,9 @@ class SNAP_ThermalModel():
             except Exception:
                 print('warning: emissivity function (e.g. lambda) can not be saved, saved as None')
                 self.emissivity=None
+        temp_heat_exchange=self.heat_exchange if hasattr(self,'heat_exchange') else None
+        if callable(temp_heat_exchange): # the table of h(T) is saved, the function itself is not needed
+            self.heat_exchange='function'
         try:
             with open(f_name,'wb') as f:
                 self.medium=None
@@ -1115,6 +1186,8 @@ class SNAP_ThermalModel():
         finally:
             self.medium=temp
             self.emissivity=temp_emissivity
+            if temp_heat_exchange is not None:
+                self.heat_exchange=temp_heat_exchange
             self.__dict__.update(temp_caches)
             
     def load_results(self,f_name):

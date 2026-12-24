@@ -225,7 +225,7 @@ snap.save('model.pkl')                                 # pickle; загрузк�
 
 $$
 \rho C_p(T)\,\frac{\partial T}{\partial t} = \frac{\partial}{\partial x}\!\left(k(T)\frac{\partial T}{\partial x}\right)
-+ Q(x,t) - \frac{2r_\text{out}}{r_\text{out}^2-r_\text{in}^2}\left[h\,(T-T_b) + \varepsilon\sigma\left(T^4-T_b^4\right)\right]
++ Q(x,t) - \frac{2r_\text{out}}{r_\text{out}^2-r_\text{in}^2}\left[h(T)\,(T-T_b) + \varepsilon\sigma\left(T^4-T_b^4\right)\right]
 $$
 
 - **Численная схема:** Кранк–Николсон, трёхточечная аппроксимация второго порядка на **неравномерной** сетке;
@@ -233,7 +233,8 @@ $$
 - **Свойства, зависящие от температуры:** C_p(T), k(T) и коэффициент серости ε(T) (если заданы в файле материала;
   включается флагом `temperature_dependent_properties=True`, по умолчанию включено).
 - **Граничные условия:** Дирихле (`T = T_bound`) или Нейман (`dT/dx = 0`) отдельно для каждого конца.
-- **Потери:** конвекция (коэффициент `heat_exchange` материала), излучение, активное охлаждение концов
+- **Потери:** теплоотдача в воздух (`heat_exchange`: по умолчанию `'air'` — h(T) неподвижного воздуха для цилиндра
+  диаметром 2·r_out, `'constant'` — константа из файла материала, число в Вт/(мм²·К) или функция T), излучение, активное охлаждение концов
   (`set_active_cooling`).
 - **Источники тепла** (можно комбинировать):
   - **внешний CO₂-лазер** — гауссово пятно с радиусами по 1/e² поперёк и вдоль волокна, сдвиг луча
@@ -316,7 +317,7 @@ model.plot_modes_dynamics(xaxis='times')
 
 | Метод / функция | Назначение |
 |---|---|
-| `SNAP_ThermalModel(x, T_0, r_out, r_in, medium_name, T_bound, absorption, boundary_left, boundary_right, emissivity, temperature_dependent_properties)` | создание модели; `absorption` — эффективное поглощение в 1/мм (напр. с учётом водяной плёнки) |
+| `SNAP_ThermalModel(x, T_0, r_out, r_in, medium_name, T_bound, absorption, boundary_left, boundary_right, emissivity, temperature_dependent_properties, heat_exchange)` | создание модели; `absorption` — эффективное поглощение в 1/мм (напр. с учётом водяной плёнки) |
 | `set_SNAP_parameters(x_ERV, ERV_0, intristic_losses, lambda_0, refractive_index=None, mode_depth=2e-3)` | профиль резонатора и собственные потери (1/с); показатель преломления по умолчанию берётся из материала, `mode_depth` (мм) задаёт эффективную площадь моды S_eff = 2π·r_out·mode_depth |
 | `set_taper_parameters(taper_position, taper_C2, taper_ImD, taper_losses)` | тейпер (позиция в мм) |
 | `set_deltas(delta_0, delta_c)` | задать потери и связь напрямую вместо расчёта по тейперу |

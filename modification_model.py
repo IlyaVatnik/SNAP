@@ -165,7 +165,7 @@ def apply_writing_errors(shots_z, amp_error=0.0, pos_error=0.0, drift=0.0, drift
       power_drift       - relative std of the laser power (0.01 = 1 %); measured: LASER_POWER_STD = 0.5 %;
       power_corr_time   - its correlation time, s (Ornstein-Uhlenbeck process); measured: ~60 s;
       power_sensitivity - d ln(dose)/d ln(power). Default 35: SNAP_ThermalModel for a 100 ms shot at the power
-                          reproducing the calibration (N_0~39, peak ~1394 C) gives 34-36 for dP=0.5-5 %
+                          reproducing the calibration (N_0~40, peak ~1387 C) gives 34-36 for dP=0.5-5 %
                           (relaxation rate ~ Arrhenius, 712 kJ/mol: +3 %/K, +1 % of power -> +14 K at the peak).
                           Realistic range 25-40 (515 kJ/mol above 1400 C would give ~25); to be checked
                           experimentally, e.g. N_0 at 6.8 W and at -5 % power (model: N_0 grows ~6.6 times);

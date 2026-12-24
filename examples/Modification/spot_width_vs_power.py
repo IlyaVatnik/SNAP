@@ -12,7 +12,7 @@ import numpy as np
 from SNAP import SNAP_ThermalModel as TM
 
 R_MAX = 10.59            # nm, saturation from the calibration
-P_0 = 5.70               # W, effective power matching the calibration (N0 = 39)
+P_0 = 6.25               # W, power in the model matching the calibration (N0 = 40); 6.8 W on the laser
 POWER_FACTORS = [0.90, 0.95, 0.98, 0.99, 0.995, 1.0, 1.005, 1.01, 1.02, 1.05, 1.10]
 SHOTS = [10, 30, 60]
 ERV_EQUAL = 5.0          # nm, ERV in the centre for the equal-amplitude comparison
