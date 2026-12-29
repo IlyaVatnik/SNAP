@@ -392,15 +392,32 @@ def save_plan_csv(fname, shots, n_passes=1, z_origin_mm=0.0, shot_period=SHOT_PE
     return fname
 
 
+def _ims_anneal_line(power, speed, start, stop, repeats=1):
+    '''
+    Anneal line of *.ims: power, speed, start, stop, repeats. Values that do not fit the ImpulseMaker fields
+    raise ValueError: the program would silently replace them by the nearest allowed ones.
+    '''
+    for name, v, lo, hi, dec in (('power', power, 0, 99.9, 1), ('speed', speed, 0.01, 99.99, 2),
+                                 ('start', start, 10, 140, 1), ('stop', stop, 10, 150, 1),
+                                 ('repeats', repeats, 1, 99, 0)):
+        if not lo <= v <= hi or abs(v - round(v, dec)) > 1e-9:
+            raise ValueError('anneal {} = {}: ImpulseMaker takes {}...{}, {} decimal(s)'.format(name, v, lo, hi, dec))
+    return '{} {} {} {} {}'.format(float(power), float(speed), float(start), float(stop), int(repeats))
+
+
 def save_plan_ims(fname, shots, laser_power, open_time_ms=100, period_ms=1000, n_passes=1, z_origin_mm=0.0,
-                  approach_mm=0.1, comment_lines=None):
+                  approach_mm=0.1, comment_lines=None, anneal=None):
     '''
     Save the same plan in the ImpulseMaker savefile format (*.ims), mode 'Point by point':
     every row is one shot (N=1) or an approach move (N=0), coordinates in mm.
     'Slice by slice' must NOT be used with this file: it re-sorts the rows and alternates the direction.
     laser_power  - value of the ImpulseMaker power box (as in its calibration);
     open_time_ms - shutter open time, ms; period_ms - shutter period per shot, ms (stage move time on top).
+    anneal       - pre-annealing for the "Fiber annealing" box: dict(power (power box value), speed (mm/s),
+                   start, stop (stage coordinates, mm), repeats). None - zeros are written, as before.
+                   ImpulseMaker reads start, stop and repeats since V. 2.7; it does not start the annealing itself.
     '''
+    anneal_line = '0.0 0.0' if anneal is None else _ims_anneal_line(**anneal)
     z, fire, p = plan_steps(shots, n_passes, approach_mm)
     xs = z_origin_mm + z
     code = ['# CO2 shot plan (SNAP modification_model),',
@@ -412,7 +429,7 @@ def save_plan_ims(fname, shots, laser_power, open_time_ms=100, period_ms=1000, n
         fh.write('{}\n'.format(len(xs)))
         fh.write('{} {} {}\n'.format(float(laser_power), int(open_time_ms), int(period_ms)))
         fh.write('Point by point\n')
-        fh.write('0.0 0.0')
+        fh.write(anneal_line)
         for x_, n_ in zip(xs, fire):
             fh.write('\n{:.5f}\t{}'.format(x_, n_))
         fh.write('\n')

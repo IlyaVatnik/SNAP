@@ -44,6 +44,15 @@ LASER_POWER = 19.5       # value of the ImpulseMaker power box, as in the workin
 OPEN_TIME_MS = 100       # ms, shutter open time
 PERIOD_MS = 5000         # ms, period per shot; must be the same as in the working plan (it enters the dose)
 
+# --- pre-annealing (box "Fiber annealing" of ImpulseMaker, V. 2.7 or later) --------
+# Only fills the fields: the annealing is started by its own Start button, before the staircase.
+ANNEAL_POWER = 7.0       # value of the anneal power box; None - do not write annealing (fiber without it)
+ANNEAL_SPEED = 0.5       # mm/s
+ANNEAL_REPEATS = 1       # number of passes
+ANNEAL_START_MM = None   # mm, stage coordinates of the annealed part, 0.1 mm precision. None - the staircase
+ANNEAL_STOP_MM = None    # with ANNEAL_MARGIN_MM on each side. CHECK: the laser must not reach the fiber holders
+ANNEAL_MARGIN_MM = 2.0   # mm
+
 # --- output --------------------------------------------------------------------
 OUT_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'calibration_plans')
 SAVE_CSV = True          # also save the plan as csv (one row per step, for the record)
@@ -65,10 +74,31 @@ def staircase_shots(densities, step_length, stage_step=STAGE_STEP, dx=1e-4):
     return shots, edges, counts
 
 
+def anneal_settings(z_first, z_last):
+    '''
+    Anneal parameters for save_plan_ims from the settings above (None if ANNEAL_POWER is None).
+    z_first, z_last - ends of the staircase, stage coordinates in mm; they must be inside the annealed part.
+    '''
+    if ANNEAL_POWER is None:
+        return None
+    # rounded outwards to 0.1 mm, the precision of the ImpulseMaker fields
+    start = np.floor(round((z_first - ANNEAL_MARGIN_MM) * 10, 6)) / 10 if ANNEAL_START_MM is None else ANNEAL_START_MM
+    stop = np.ceil(round((z_last + ANNEAL_MARGIN_MM) * 10, 6)) / 10 if ANNEAL_STOP_MM is None else ANNEAL_STOP_MM
+    if min(start, stop) > z_first + 1e-9 or max(start, stop) < z_last - 1e-9:
+        raise ValueError('annealed part {:g}...{:g} mm does not cover the staircase {:g}...{:g} mm'.format(
+            start, stop, z_first, z_last))
+    return dict(power=ANNEAL_POWER, speed=ANNEAL_SPEED, start=float(start), stop=float(stop), repeats=ANNEAL_REPEATS)
+
+
 if __name__ == '__main__':
     densities = np.asarray(STEP_DENSITIES, dtype=float) * DENSITY_SCALE
     shots, edges, counts = staircase_shots(densities, STEP_LENGTH)
     period_s = PERIOD_MS / 1000
+    anneal = anneal_settings(Z_START_MM + edges[0], Z_START_MM + edges[-1])
+    if anneal is None:
+        anneal_text = 'none'
+    else:
+        anneal_text = 'power {power:g}, {speed:g} mm/s, {start:g}...{stop:g} mm, {repeats} pass(es)'.format(**anneal)
 
     print('Staircase calibration plan')
     print('{:>5} {:>13} {:>13} {:>8}'.format('step', 'stage x, mm', 'shots/mm', 'shots'))
@@ -77,16 +107,20 @@ if __name__ == '__main__':
             i + 1, Z_START_MM + edges[i], Z_START_MM + edges[i + 1], rho, c))
     print('total {} shots, {} passes, ~{:.0f} min at {:g} s per shot'.format(
         len(shots), N_PASSES, len(shots) * period_s / 60, period_s))
+    print('pre-annealing:', anneal_text)
 
     os.makedirs(OUT_FOLDER, exist_ok=True)
     name = 'calibration_staircase_{}_L{:g}mm_{}passes_P{:g}'.format(
         '-'.join('{:.0f}'.format(r) for r in densities), STEP_LENGTH, N_PASSES, LASER_POWER)
+    # plans with different annealing must not overwrite each other
+    name += '_noanneal' if anneal is None else '_anneal{power:g}_{speed:g}mms_x{repeats}'.format(**anneal)
     steps_line = 'steps (shots/mm): ' + ', '.join('{:.0f}'.format(r) for r in densities) + \
                  '; step length {:g} mm; x from {:g} mm'.format(STEP_LENGTH, Z_START_MM)
     fname_ims = mm.save_plan_ims(os.path.join(OUT_FOLDER, name + '.ims'), shots, LASER_POWER, OPEN_TIME_MS,
                                  PERIOD_MS, n_passes=N_PASSES, z_origin_mm=Z_START_MM, approach_mm=APPROACH_MM,
                                  comment_lines=['saturation calibration, staircase (CO2_modification.md, 3.1)',
-                                                steps_line])
+                                                steps_line, 'pre-annealing: ' + anneal_text],
+                                 anneal=anneal)
     print('ImpulseMaker plan saved to', fname_ims)
     if SAVE_CSV:
         fname_csv = mm.save_plan_csv(os.path.join(OUT_FOLDER, name + '.csv'), shots, n_passes=N_PASSES,
@@ -96,5 +130,5 @@ if __name__ == '__main__':
                                                       step_length_mm=STEP_LENGTH,
                                                       step_edges_stage_mm=list(np.round(Z_START_MM + edges, 4)),
                                                       laser_power=LASER_POWER, open_time_ms=OPEN_TIME_MS,
-                                                      period_ms=PERIOD_MS))
+                                                      period_ms=PERIOD_MS, pre_annealing=anneal_text))
         print('csv saved to', fname_csv)
