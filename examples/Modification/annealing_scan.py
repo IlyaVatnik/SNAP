@@ -1,136 +1,116 @@
 # -*- coding: utf-8 -*-
 """
-Temperature of the fiber during the pre-annealing: CW CO2 laser at 7 %, focused, scanned at 0.5 mm/s.
+Created on Wed Jul  2 16:45:28 2025
 
-The beam runs from X_START to X_END; after ~1-2 s the temperature profile is quasi-stationary and simply moves
-with the beam. Prints peak temperature, length of the hot zone, time above T_annealing, cooling rate and the
-fraction of the frozen-in stress relaxed in one pass; plots T along the fiber and T(t) at x=0.
-
-Power in the model: percents -> W on the laser (power log) -> x POWER_FACTOR. The factor covers everything that
-is not known (optics losses, absorbed fraction) and is found from the reference point of CO2_modification.md:
-one 100 ms shot at 6.8 W heats the fiber to 1387 C.
-
-The result depends strongly on the surface losses: the scan is quasi-stationary, so (unlike for 100 ms shots)
-nearly all the heat leaves through the surface. Hence several variants of LOSSES; for each of them POWER_FACTOR is
-found again, so all the variants agree with the same reference shot.
+@author: Илья
 """
+
+'''
+test the focusing on 200 mkm fiber
+'''
+
+
+from SNAP import SNAP_ThermalModel
 import numpy as np
 import matplotlib.pyplot as plt
-from SNAP import SNAP_ThermalModel as TM
+import time
 
-# --- annealing -------------------------------------------------------------------
-POWER_PERCENT = 7        # value set on the laser controller, %
-V_BEAM = 0.5             # mm/s
-X_START, X_END = -3, 3   # mm, scanned region
-R_OUT = 0.0625           # mm
-L = 30                   # mm, half-length of the fiber
-
-# --- laser ------------------------------------------------------------------------
-W_PER_PERCENT = 0.36     # W on the laser per 1 % (power log: 8 % - 2.87 W, 19 % - 6.81 W)
-LENS_DISTANCE = 400      # mm, laser - cylindrical lens (f=22 mm)
-DEFOCUSING = 0           # mm
-ABSORBED_FRACTION = 0.76 # E along the fiber axis (CO2_modification.md, section 2)
-P_REF, T_REF = 6.8, 1387 # W on the laser and peak temperature (C) of the reference 100 ms shot
-
-# --- surface losses: name -> (emissivity, heat exchange: W/mm^2/K or 'air') -------------
-# Defaults of the model: emissivity 0.92 (media_params) and h(T) of still air (heat_exchange='air', 115-270 W/m^2/K for
-# a 125 um fiber). Emissivity at >1000 C may be well below 0.92.
-LOSSES = {
-    'default: eps=0.92, h(T) air': (None, 'air'),
-    'eps=0.3, h(T) air':        (0.3, 'air'),
-    'eps=0.92, h=100':          (None, 100e-6),
-    'eps=0.3, h=100':           (0.3, 100e-6),
-    'eps=0.92, h=10':           (None, 10e-6),
-}
-
-# --- numerics -----------------------------------------------------------------------
-X_STEP = 0.005           # mm, grid in the scanned region (spot radius is 0.039 mm)
-T_STEP = 0.01            # s, output step; the beam moves V_BEAM*T_STEP = 5 um per step
-DT = 1e-3                # s, step of the thermal solver
+t_start=time.time()
 
 
-def make_model(x_range, x_step, losses):
-    emissivity, heat_exchange = losses
-    x, x_ERV, ERV_0 = TM.make_graded_grids(-L, L, x_range, [0, 0], x_step, max_step=0.2, growth=1.05)
-    model = TM.SNAP_ThermalModel(x, np.full(len(x), 20.0), T_bound=20, r_out=R_OUT, absorption=0,
-                                 medium_name='fused_silica', emissivity=emissivity, heat_exchange=heat_exchange)
-    model.set_SNAP_parameters(x_ERV, ERV_0, intristic_losses=0, lambda_0=1550)
-    model.set_taper_parameters(0, 0, 0, 0)
-    return model
+r_out=0.0625 # mm
+r_in=0 # mm
+
+# P_laser=1 * (0.01*36) # W
+# P_laser=6.2
+P_laser=5* (0.01*36) # W
+
+t_on=5 # s
+t_off=0 #s 
+N_shots=1
+
+V_beam=0.5 #mm/s
 
 
-def run(model, times, P, positions, dt, defocusing=0):
-    w_y, w_z, _, _ = TM.CO2_laser_spot_after_cylindrical_lens(LENS_DISTANCE, defocusing_shift=defocusing)
-    model.set_external_CO2_laser_parameters(times, np.full(len(times), P), positions, w_y, 0, w_z,
-                                            absorbed_fraction=ABSORBED_FRACTION)
-    model.solve_full_system(dt=dt, log=False)
-    return model
 
 
-def find_power_factor(losses):
-    '''power in the model / power on the laser, for which the reference shot reaches T_REF'''
-    times = np.arange(51) * 0.002  # 100 ms
-    shot = lambda P: run(make_model([0, 0], 0.002, losses), times, P, np.zeros(51), 0.5e-3).T_dynamics.max()
-    P0, P1 = 6.0, 6.3
-    T0, T1 = shot(P0), shot(P1)
-    while abs(T1 - T_REF) > 0.5:   # secant method
-        P0, P1, T0 = P1, P1 + (T_REF - T1) * (P1 - P0) / (T1 - T0), T1
-        T1 = shot(P1)
-    return P1 / P_REF
+thermal_x_step=0.002
+mode_resolution_x=thermal_x_step
+
+x_ERV_init=[-5,5]
+ERV_0_init=[0,0]
+L=50
+
+'''
+make noneven x grid:
+step mode_resolution_x inside the ERV region, growing geometrically (x1.05 per node) up to 0.2 mm far from it.
+~6 thousand nodes instead of 50 thousand for the even grid, with the same result
+'''
+x,x_ERV,ERV_0=SNAP_ThermalModel.make_graded_grids(-L, L, x_ERV_init,ERV_0_init,mode_resolution_x,max_step=0.2,growth=1.05)
+# x,x_ERV,ERV_0=SNAP_ThermalModel.make_uneven_grids(-L, L, x_ERV_init,ERV_0_init,mode_resolution_x,thermal_x_step)
+T_0=np.ones(len(x))*20
+
+laser_initial_spot_radius=3.5/2 #mm, waist right out of the laser. Beam specification measured at 1/e^2
+distance_propagated=400 #mm, by the beam before the lense, 
+lens_focus=22 # mm
 
 
-def anneal(losses, factor):
-    model = make_model([X_START, X_END], X_STEP, losses)
-    times = np.arange(int(round((X_END - X_START) / V_BEAM / T_STEP)) + 1) * T_STEP
-    return run(model, times, POWER_PERCENT * W_PER_PERCENT * factor, X_START + V_BEAM * times, DT, DEFOCUSING)
+z_R_0=np.pi*laser_initial_spot_radius**2/10.6e-3 
+divergence=10.6e-3/3.1415/laser_initial_spot_radius #rad
+laser_spot_radius_y=laser_initial_spot_radius*np.sqrt(1+(distance_propagated/z_R_0)**2)
 
 
-if __name__ == '__main__':
-    print('{:g} % = {:.2f} W on the laser, {:g} mm/s'.format(POWER_PERCENT, POWER_PERCENT * W_PER_PERCENT, V_BEAM))
-    models, rows = {}, []
-    for name, losses in LOSSES.items():
-        factor = find_power_factor(losses)
-        model = models[name] = anneal(losses, factor)
-        i = np.argmin(abs(model.x))            # the point x=0, passed by the beam in the middle of the scan
-        T, t = model.T_dynamics[:, i], model.times
-        T_ann = model.medium.T_annealing
-        hot = model.x[model.T_dynamics[len(t) // 2] > T_ann]
-        cooling = -np.gradient(T, t)[T.argmax():][np.argmin(abs(T[T.argmax():] - T_ann))] if T.max() > T_ann else np.nan
-        ERV, _ = model.estimate_ERV_through_relaxation()
-        rows.append((name, factor, T.max(), np.ptp(hot) if len(hot) else 0, np.sum(T > T_ann) * T_STEP, cooling,
-                     100 * ERV[i] / model.get_ERV_max()))
 
-    print('\n{:<30}{:>8}{:>10}{:>14}{:>14}{:>14}{:>12}'.format(
-        'losses (h in W/m^2/K)', 'factor', 'T_max, C', 'zone >T_ann', 'time >T_ann', 'cooling K/s', 'relaxed, %'))
-    for r in rows:
-        print('{:<30}{:>8.3f}{:>10.0f}{:>11.2f} mm{:>12.2f} s{:>14.0f}{:>12.3g}'.format(*r))
-    print('T_ann = {:g} C; cooling rate at T_ann; relaxed - fraction of the frozen-in stress, one pass'.format(T_ann))
+alpha=lens_focus/np.sqrt((distance_propagated-lens_focus)**2+z_R_0**2)
+z_R=alpha**2*z_R_0
+laser_spot_radius_z=alpha*laser_initial_spot_radius # mm, radius of the waist at the focus
 
-    plt.rcParams.update({'font.size': 9, 'axes.spines.top': False, 'axes.spines.right': False,
-                         'legend.frameon': False})
-    fig, (ax1, ax2) = plt.subplots(ncols=2, figsize=(10, 4), layout='constrained')
-    model = models[next(iter(models))]
-    for t, color in zip([1, 3, 6, 9, 12], plt.cm.viridis(np.linspace(0, 0.85, 5))):
-        k = int(round(t / T_STEP))
-        ax1.plot(model.x, model.T_dynamics[k], color=color)
-        ax1.annotate('{:g} s'.format(t), (model.CO2_positions[k], model.T_dynamics[k].max()), xytext=(0, 4),
-                     textcoords='offset points', ha='center', color=color)
-    ax1.set_xlim(X_START - 2, X_END + 2)
-    ax1.set_xlabel('Coordinate along the fiber, mm')
-    ax1.set_ylabel('Temperature, °C')
-    ax1.set_title('Hot zone moves with the beam (default losses)', loc='left')
 
-    for (name, model), style in zip(models.items(), ['-', '--', '-.', ':', (0, (5, 1, 1, 1, 1, 1))]):
-        i = np.argmin(abs(model.x))
-        ax2.plot(model.times, model.T_dynamics[:, i], ls=style, label=name)
-    for ax in (ax1, ax2):
-        ax.axhline(T_ann, color='0.6', lw=0.8, zorder=0)
-        ax.set_ylim(0, None)
-        ax.margins(y=0.08)
-    ax2.text(2.2, T_ann + 12, 'annealing point', color='0.4')
-    ax2.set_xlim(2, 12)
-    ax2.set_xlabel('Time, s (the beam passes x=0 at {:g} s)'.format(-X_START / V_BEAM))
-    ax2.set_ylabel('Temperature at x=0, °C')
-    ax2.set_title('Peak temperature depends on the surface losses', loc='left')
-    ax2.legend(title='h in W/m²/K')
-    plt.show()
+# temperature_dependent_properties=True: Cp(T) and k(T) of fused silica from media_params/fused_silica.py
+# emissivity: grey-body coefficient for the radiative losses (number or function of T in C); None - value from the material file (0.92)
+model=SNAP_ThermalModel.SNAP_ThermalModel(x,T_0,T_bound=T_0[0],r_out=r_out, r_in=r_in, absorption=0,medium_name='fused_silica',
+                                          emissivity=None, temperature_dependent_properties=True)
+### 
+    
+    
+t_step=0.002 # s
+times=np.arange(0,(N_shots*(t_on+t_off)),t_step)
+period=t_on+t_off
+laser_powers = np.where((times % period) < t_on, P_laser, 0)
+CO2_beam_positions=np.linspace(0,times[-1],len(times)+1)*V_beam
+laser_spot_radius_y_shift=0
+
+model.set_external_CO2_laser_parameters(times, laser_powers, CO2_beam_positions, laser_spot_radius_y,laser_spot_radius_y_shift, laser_spot_radius_z)
+model.set_SNAP_parameters(x_ERV, ERV_0, intristic_losses=0, lambda_0=1550)
+model.set_taper_parameters( taper_C2=0, taper_ImD=0,taper_position=0, taper_losses=0)
+
+model.solve_full_system(dt=0.5e-3)
+
+
+    
+#%%      
+ERV,ERV_dynamics=model.estimate_ERV_through_relaxation()
+# ERV,ERV_dynamics=model.estimate_ERV_through_relaxation_old()
+#%%
+fig, (ax1, ax2,ax3) = plt.subplots(nrows=3, sharex=True,figsize=(10,7))
+ax1.plot(model.times,laser_powers)
+ax1.set_ylabel('laser power, W')
+ax2.plot(model.times,np.max(model.T_dynamics,1),color='red')
+ax2.set_ylabel('Temperature at max, C')
+i_center=np.argmin(abs(model.x)) # the grid may be uneven, so take the node nearest to x=0
+ax3.plot(model.times,ERV_dynamics[:,i_center],color='green')
+ax3.set_ylabel('ERV introduced, nm')
+ax3.set_xlabel('Time, s')
+
+steps_per_period=int(round(period/t_step))
+ind_after_shots=np.arange(1,N_shots+1)*steps_per_period-1 # last time step of each period, i.e. right before the next shot
+plt.figure()
+plt.plot(np.arange(1,N_shots+1),ERV_dynamics[ind_after_shots,i_center])
+plt.xlabel('Shot number')
+plt.ylabel('ERV introduced, nm')
+print('total time {:.1f} s'.format(time.time()-t_start))
+
+plt.figure()
+plt.plot(model.x, ERV_dynamics[-1,:])
+plt.xlabel('Coordinate, mm')
+plt.ylabel('ERV introduced, nm')

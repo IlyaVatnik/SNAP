@@ -18,17 +18,18 @@ import time
 t_start=time.time()
 
 
-r_out=0.200 # mm
+r_out=0.0625 # mm
 r_in=0 # mm
 
-# P_laser=15 * (0.01*36) # W
-P_laser=7* (0.01*36) # W
+# P_laser=1 * (0.01*36) # W
+P_laser=6.2
+# P_laser=7* (0.01*36) # W
 
-t_on=30 # s
-t_off=0 #s 
-N_shots=1
+t_on=0.1 # s
+t_off=2 #s 
+N_shots=5
 
-V_beam=0.5 #mm/s
+V_beam=0.0 #mm/s
 
 
 

@@ -26,11 +26,11 @@ except ImportError:  # running from a plain checkout of the repository
 # SETTINGS
 # =============================================================================
 # --- staircase ---------------------------------------------------------------
-STEP_DENSITIES = [110, 220, 440, 900]  # shots per mm (sum over all passes), in the order of writing along x.
+STEP_DENSITIES = [110, 220, 440,650, 900,1200, 1500]  # shots per mm (sum over all passes), in the order of writing along x.
                                        # Chosen from the record of 2026-12-09 (power 19.5, period 5 s): the last
                                        # step should reach >~0.9 of saturation. For another power scale them.
 DENSITY_SCALE = 1.0      # common factor for STEP_DENSITIES
-STEP_LENGTH = 0.25       # mm, length of every step (plateau must be >~0.25 mm to read its ERV from the cutoff)
+STEP_LENGTH = 0.3       # mm, length of every step (plateau must be >~0.25 mm to read its ERV from the cutoff)
 N_PASSES = 25            # interleaved passes, as in the working plan
 STAGE_STEP = 1e-4        # mm, positions are rounded to the stage step
 
